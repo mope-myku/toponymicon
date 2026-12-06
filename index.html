@@ -133,6 +133,7 @@
   /* Всплывающее окно */
   .b-type { margin: 0 0 2px; font-size: 13px; color: #5b6b64; }
   .b-name { margin: 0 0 6px; font: 600 18px/1.2 "Iowan Old Style", Georgia, serif; color: #1c2823; }
+  .b-author { margin: 8px 0 0; font-size: 13px; font-style: italic; color: #5b6b64; }
   .b-desc { margin: 0; color: #1c2823; font: 14px/1.45 system-ui, sans-serif; }
   .b-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
   .b-link, .b-btn {
@@ -332,6 +333,7 @@ const I18N = {
     copyFailed: 'Не удалось скопировать автоматически. Выделите координаты и скопируйте вручную.',
     copyBtn: 'Копировать',
     suggestHere: 'Предложить топоним здесь',
+    author: 'Автор: {name}',
     drawBtn: 'Нарисовать область',
     lineBtn: 'Нарисовать линию',
     lineHint: 'Нажимайте на карту, чтобы отметить точки линии. Нужно не меньше двух точек.',
@@ -364,6 +366,7 @@ const I18N = {
     mapLabel: 'Топонимсен картти',
     hint: 'Вырӑн координатисене илме картӑна сылтӑм кнопкӑпа пусӑр',
     hintTouch: 'Вырӑн координатисене илме картӑна пусӑр',
+    author: 'Авторӗ: {name}',
     pickToggle: 'Координатӑсем сылтӑм кнопкӑпа',
     pickToggleTouch: 'Координатӑсем картӑна пусса',
     copied: '✓ Копире илнӗ',
@@ -497,7 +500,8 @@ function esc(s) {
 
 function balloonBody(p) {
   return '<p class="b-type">' + esc(typeLabel(p.type)) + '</p>' +
-    (p.description ? '<p class="b-desc">' + esc(p.description).replace(/\n/g, '<br>') + '</p>' : '');
+    (p.description ? '<p class="b-desc">' + esc(p.description).replace(/\n/g, '<br>') + '</p>' : '') +
+    (p.author ? '<p class="b-author">' + esc(t('author', { name: p.author })) + '</p>' : '');
 }
 
 function loadYandex(key) {
@@ -952,7 +956,7 @@ async function load() {
 
     // Исправляем буквы, у которых чёрточка отделилась и стоит отдельным знаком после буквы
     points.forEach(p => {
-      ['type', 'name', 'description'].forEach(k => { p[k] = fixLetters(p[k]); });
+      ['type', 'name', 'description', 'author'].forEach(k => { p[k] = fixLetters(p[k]); });
     });
 
     points.forEach(p => {
