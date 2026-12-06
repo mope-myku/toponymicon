@@ -125,6 +125,9 @@
     background-repeat: no-repeat; background-size: 100% 100%;
     filter: drop-shadow(0 2px 3px rgba(0,0,0,.35));
     line-height: 1;
+    /* Масштаб значка зависит от масштаба карты (см. PIN_SCALE в настройках) */
+    transform: scale(var(--pin-scale, 1));
+    transition: transform .15s ease-out;
   }
 
   /* Всплывающее окно */
@@ -238,20 +241,20 @@ const FORM_URLS = {
 // Номер поля «Координаты» в форме, чтобы координаты клика подставлялись в форму сами.
 // Как его найти, написано в инструкции. Вид: 'entry.1234567890'. Пусто = не подставлять.
 const FORM_ENTRY = {
-  ru: 'entry.1738880944',
+  ru: '',
   cv: '',   // пусто = берётся значение для ru
 };
 
 // Номер поля «Граница области» в форме (вид 'entry.1234567890'), чтобы нарисованная область
 // подставлялась в форму сама. Пусто = не подставлять.
 const FORM_ENTRY_AREA = {
-  ru: 'entry.448212337',
+  ru: '',
   cv: '',
 };
 
 // Номер поля «Линия» в форме (так же, как для области). Пусто = не подставлять.
 const FORM_ENTRY_LINE = {
-  ru: 'entry.1961771220',
+  ru: '',
   cv: '',
 };
 
@@ -262,6 +265,12 @@ const LINE_COLOR = '#2b6c8f';
 
 // Центр и масштаб карты, пока нет точек. Центр: [широта, долгота]
 const DEFAULT_VIEW = { center: [55.75, 37.62], zoom: 5 };
+
+// Размер значков зависит от масштаба карты. Масштаб карты в Яндекс Картах это число от 0 до 21:
+// чем больше число, тем ближе карта. На zoomFull и ближе значки обычного размера,
+// на zoomMin и дальше уменьшаются до minScale от обычного (0.5 = вдвое меньше), между ними плавно.
+// Чтобы значки не менялись, поставьте minScale: 1.
+const PIN_SCALE = { zoomFull: 12, zoomMin: 6, minScale: 0.5 };
 
 // Форма значков на карте для всех видов: 'circle' (круг), 'square' (квадрат со скруглением),
 // 'diamond' (ромб), 'hexagon' (шестиугольник), 'star' (восьмиконечная звезда).
@@ -401,6 +410,8 @@ const groups = new Map();      // вид -> коллекция меток
 const counts = new Map();      // вид -> число точек
 const visible = new Map();     // вид -> показан ли на карте
 const placemarks = [];         // { pm, p } для обновления подписей при смене языка
+const pinObjects = [];         // только метки-значки (у областей и линий своей области нажатия нет)
+let lastPinZoom = null;
 let map = null;
 
 /* ----- Язык ----- */
@@ -588,6 +599,7 @@ function makePlacemark(p) {
     hasHint: !IS_TOUCH,
   });
   placemarks.push({ pm, p });
+  pinObjects.push(pm);
   return pm;
 }
 
@@ -833,6 +845,27 @@ function makeArea(p, ring) {
   return poly;
 }
 
+/* ----- Размер значков по масштабу карты ----- */
+
+function pinScaleFor(zoom) {
+  const { zoomFull, zoomMin, minScale } = PIN_SCALE;
+  if (zoom >= zoomFull) return 1;
+  if (zoom <= zoomMin) return minScale;
+  return minScale + (zoom - zoomMin) / (zoomFull - zoomMin) * (1 - minScale);
+}
+
+function applyPinScale(force) {
+  if (!map) return;
+  const zoom = map.getZoom();
+  if (!force && zoom === lastPinZoom) return;   // сдвиг карты без смены масштаба ничего не меняет
+  lastPinZoom = zoom;
+  const k = pinScaleFor(zoom);
+  document.getElementById('map').style.setProperty('--pin-scale', k.toFixed(3));
+  // Область нажатия уменьшаем вместе с картинкой, но не меньше 12 пикселей, чтобы в неё можно было попасть пальцем
+  const radius = Math.max(12, Math.round(20 * k));
+  pinObjects.forEach(pm => pm.options.set('iconShape', { type: 'Circle', coordinates: [0, 0], radius }));
+}
+
 /* ----- Список видов ----- */
 
 function rebuildLegend() {
@@ -900,6 +933,7 @@ async function load() {
     drawPreview = new ymaps.GeoObjectCollection();
     map.geoObjects.add(drawPreview);
     map.events.add('click', onDrawClick);
+    map.events.add('boundschange', () => applyPinScale(false));
     if (map.balloon.events) {
       map.balloon.events.add('close', () => {
         if (areaShown && !drawing) { areaShown = false; verts = []; renderDraw(); }
@@ -936,6 +970,7 @@ async function load() {
     });
 
     if (points.length) setCount('count', points.length); else setCount('empty');
+    applyPinScale(true);
 
     if (points.length) {
       map.setBounds(map.geoObjects.getBounds(), { checkZoomRange: true, zoomMargin: 50 })
