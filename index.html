@@ -140,12 +140,14 @@
   .b-btn { background: #fff; color: #2c6a4f; }
   .hint { margin: 0 20px 12px; font-size: 13px; color: var(--muted); }
   .draw { margin: 0 20px 10px; }
+  .draw-modes { display: flex; gap: 8px; }
   .draw-btn {
-    width: 100%; font: inherit; font-size: 14px; color: var(--accent);
+    flex: 1; font: inherit; font-size: 14px; color: var(--accent);
     background: none; border: 1px solid var(--accent); border-radius: 8px;
     padding: 8px 12px; cursor: pointer;
   }
   .draw-btn[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .draw-btn:disabled { opacity: .5; cursor: default; }
   @media (prefers-color-scheme: dark) { .draw-btn[aria-pressed="true"] { color: #10201a; } }
   .draw-tools .hint { margin: 8px 0; }
   .draw-actions { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -194,7 +196,10 @@
   <label class="opt"><input type="checkbox" id="pickToggle"><span id="pickLabel"></span></label>
   <p id="hint" class="hint"></p>
   <div class="draw">
-    <button type="button" id="drawBtn" class="draw-btn" aria-pressed="false"></button>
+    <div class="draw-modes">
+      <button type="button" id="drawBtn" class="draw-btn" aria-pressed="false"></button>
+      <button type="button" id="lineBtn" class="draw-btn" aria-pressed="false"></button>
+    </div>
     <div id="drawTools" class="draw-tools" hidden>
       <p id="drawHint" class="hint"></p>
       <div class="draw-actions">
@@ -233,19 +238,27 @@ const FORM_URLS = {
 // Номер поля «Координаты» в форме, чтобы координаты клика подставлялись в форму сами.
 // Как его найти, написано в инструкции. Вид: 'entry.1234567890'. Пусто = не подставлять.
 const FORM_ENTRY = {
-  ru: 'entry.1738880944',
+  ru: '',
   cv: '',   // пусто = берётся значение для ru
 };
 
 // Номер поля «Граница области» в форме (вид 'entry.1234567890'), чтобы нарисованная область
 // подставлялась в форму сама. Пусто = не подставлять.
 const FORM_ENTRY_AREA = {
-  ru: 'entry.448212337',
+  ru: '',
+  cv: '',
+};
+
+// Номер поля «Линия» в форме (так же, как для области). Пусто = не подставлять.
+const FORM_ENTRY_LINE = {
+  ru: '',
   cv: '',
 };
 
 // Цвет границ областей (оттенок вида #RRGGBB; заливка берётся полупрозрачной)
 const AREA_COLOR = '#2c6a4f';
+// Цвет линий (ручьи, дороги, тропы), тоже вида #RRGGBB
+const LINE_COLOR = '#2b6c8f';
 
 // Центр и масштаб карты, пока нет точек. Центр: [широта, долгота]
 const DEFAULT_VIEW = { center: [55.75, 37.62], zoom: 5 };
@@ -311,6 +324,11 @@ const I18N = {
     copyBtn: 'Копировать',
     suggestHere: 'Предложить топоним здесь',
     drawBtn: 'Нарисовать область',
+    lineBtn: 'Нарисовать линию',
+    lineHint: 'Нажимайте на карту, чтобы отметить точки линии. Нужно не меньше двух точек.',
+    lineNeed: 'Отметьте не меньше двух точек',
+    lineCopied: '✓ Линия скопирована',
+    lineTitle: 'Линия из {n} точек',
     drawStop: 'Отменить рисование',
     drawHint: 'Нажимайте на карту, чтобы отметить углы области. Нужно не меньше трёх точек.',
     drawUndo: 'Убрать точку',
@@ -487,30 +505,34 @@ function loadYandex(key) {
 // варианты собираются в обычные цельные буквы.
 function fixLetters(value) {
   let s = String(value == null ? '' : value).normalize('NFC');
+  s = s.replace(/[\u200B-\u200D\u2060\uFEFF]/g, '');   // невидимые знаки между буквой и чёрточкой
 
-  const BREVE  = '[\\u0306\\u0311\\u02D8]';          // дужка над буквой
-  const DIAER  = '[\\u0308\\u00A8]';                  // две точки
-  const DACUTE = '[\\u030B\\u02DD]';                  // двойной акцент
-  const CEDIL  = '[\\u0327\\u0326\\u00B8\\u0328]';    // крючок под буквой
+  const BREVE  = '[\\u0306\\u0311\\u02D8\\u030C\\u02C7]';   // дужка и похожие знаки
+  const DIAER  = '[\\u0308\\u00A8]';                       // две точки
+  const DACUTE = '[\\u030B\\u02DD]';                       // двойной акцент
+  const CEDIL  = '[\\u0327\\u0326\\u00B8\\u0328]';         // крючок под буквой
 
   // base: какие буквы считаем основой (кириллица и похожая на неё латиница),
-  // marks: какие знаки к ним присоединяем, lower/upper: что получится
+  // marks: какие знаки к ним присоединяем, lower/upper: что получится.
+  // Чёрточка может стоять и после буквы, и (редко) перед ней.
   const join = (base, marks, lower, upper) => {
-    s = s.replace(new RegExp('([' + base + '])' + marks, 'g'),
-      (m, c) => (c === c.toLowerCase() ? lower : upper));
+    const pick = c => (c === c.toLowerCase() ? lower : upper);
+    s = s.replace(new RegExp('([' + base + '])' + marks, 'g'), (m, c) => pick(c));
+    s = s.replace(new RegExp(marks + '([' + base + '])', 'g'), (m, c) => pick(c));
   };
 
-  join('аАaA', BREVE, 'ӑ', 'Ӑ');                                   // а + дужка = ӑ
-  join('еЕeE', BREVE, 'ӗ', 'Ӗ');                                   // е + дужка = ӗ
-  join('иИ',   BREVE, 'й', 'Й');                                   // и + дужка = й
-  join('уУuU', '(?:' + DIAER + '|' + DACUTE + ')', 'ӳ', 'Ӳ');       // у + точки или акцент = ӳ
-  join('сСcC', CEDIL, 'ҫ', 'Ҫ');                                   // с + крючок = ҫ
-  join('еЕ',   DIAER, 'ё', 'Ё');                                   // е + точки = ё
+  join('аАaA', BREVE, 'ӑ', 'Ӑ');                                              // а + дужка = ӑ
+  join('еЕeE', BREVE, 'ӗ', 'Ӗ');                                              // е + дужка = ӗ
+  join('иИ',   BREVE, 'й', 'Й');                                              // и + дужка = й
+  join('уУuU', '(?:' + DIAER + '|' + DACUTE + '|' + BREVE + ')', 'ӳ', 'Ӳ');   // у + точки, акцент или дужка = ӳ
+  join('сСcC', CEDIL, 'ҫ', 'Ҫ');                                              // с + крючок = ҫ
+  join('еЕ',   DIAER, 'ё', 'Ё');                                              // е + точки = ё
 
   // Готовые буквы латиницы и близкие варианты заменяем на чувашские
-  const MAP = { 'Ă': 'Ӑ', 'ă': 'ӑ', 'Ĕ': 'Ӗ', 'ĕ': 'ӗ', 'Ç': 'Ҫ', 'ç': 'ҫ',
-                'Ÿ': 'Ӳ', 'ÿ': 'ӳ', 'Ӱ': 'Ӳ', 'ӱ': 'ӳ' };
-  return s.replace(/[ĂăĔĕÇçŸÿӰӱ]/g, ch => MAP[ch]);
+  const MAP = { 'Ă': 'Ӑ', 'ă': 'ӑ', 'Ĕ': 'Ӗ', 'ĕ': 'ӗ', 'Ě': 'Ӗ', 'ě': 'ӗ', 'Ç': 'Ҫ', 'ç': 'ҫ',
+                'Ÿ': 'Ӳ', 'ÿ': 'ӳ', 'Ü': 'Ӳ', 'ü': 'ӳ', 'Ű': 'Ӳ', 'ű': 'ӳ', 'Ŭ': 'Ӳ', 'ŭ': 'ӳ',
+                'Ў': 'Ӳ', 'ў': 'ӳ', 'Ӱ': 'Ӳ', 'ӱ': 'ӳ' };
+  return s.replace(/[ĂăĔĕĚěÇçŸÿÜüŰűŬŭЎўӰӱ]/g, ch => MAP[ch]);
 }
 
 /* ----- Значки: форма рисуется как SVG-фон, эмодзи лежит поверх ----- */
@@ -600,7 +622,7 @@ function formLinkFor(fields) {
   try { u = new URL(base); } catch (e) { return { url: base, prefilled: false }; }
 
   let any = false;
-  [[FORM_ENTRY, fields.coords], [FORM_ENTRY_AREA, fields.area]].forEach(([cfg, value]) => {
+  [[FORM_ENTRY, fields.coords], [FORM_ENTRY_AREA, fields.area], [FORM_ENTRY_LINE, fields.line]].forEach(([cfg, value]) => {
     let entry = ((cfg && (cfg[lang] || cfg.ru)) || '').trim();
     if (!entry || !value) return;
     if (!/^entry\./.test(entry)) entry = 'entry.' + entry;
@@ -637,6 +659,7 @@ document.addEventListener('click', e => {
 /* ----- Области: рисование на карте и показ границ ----- */
 
 let drawing = false;
+let drawKind = 'area';     // 'area' (область) или 'line' (линия)
 let verts = [];            // [[широта, долгота], ...]
 let drawPreview = null;    // коллекция с контуром, который рисует человек
 let drawCursor = null;
@@ -657,11 +680,11 @@ function renderDraw() {
   if (!drawPreview) return;
   drawPreview.removeAll();
   const red = '#c8553d';
-  if (verts.length >= 3) {
+  if (drawKind === 'area' && verts.length >= 3) {
     drawPreview.add(new ymaps.Polygon([verts], {}, {
       fillColor: red + '44', strokeColor: red, strokeWidth: 3, interactivityModel: 'default#silent',
     }));
-  } else if (verts.length === 2) {
+  } else if (verts.length >= 2) {
     drawPreview.add(new ymaps.Polyline(verts, {}, { strokeColor: red, strokeWidth: 3, interactivityModel: 'default#silent' }));
   }
   verts.forEach((v, i) => drawPreview.add(new ymaps.Placemark(v, { iconContent: String(i + 1) }, {
@@ -670,20 +693,27 @@ function renderDraw() {
 }
 
 function updateDrawUI() {
-  const btn = document.getElementById('drawBtn');
-  btn.textContent = t(drawing ? 'drawStop' : 'drawBtn');
-  btn.setAttribute('aria-pressed', String(drawing));
+  const areaBtn = document.getElementById('drawBtn');
+  const lineBtn = document.getElementById('lineBtn');
+  const onArea = drawing && drawKind === 'area';
+  const onLine = drawing && drawKind === 'line';
+  areaBtn.textContent = t(onArea ? 'drawStop' : 'drawBtn');
+  lineBtn.textContent = t(onLine ? 'drawStop' : 'lineBtn');
+  areaBtn.setAttribute('aria-pressed', String(onArea));
+  lineBtn.setAttribute('aria-pressed', String(onLine));
+  areaBtn.disabled = onLine;      // пока рисуется один вид, второй недоступен
+  lineBtn.disabled = onArea;
   document.getElementById('drawTools').hidden = !drawing;
-  document.getElementById('drawHint').textContent = t('drawHint');
+  document.getElementById('drawHint').textContent = t(drawKind === 'line' ? 'lineHint' : 'drawHint');
   document.getElementById('drawUndo').textContent = t('drawUndo');
   document.getElementById('drawClear').textContent = t('drawClear');
   document.getElementById('drawDone').textContent = t('drawDone');
 }
 
-function startDraw() {
+function startDraw(kind) {
   if (!map) return;
   map.balloon.close();
-  drawing = true; verts = []; areaShown = false;
+  drawing = true; drawKind = kind; verts = []; areaShown = false;
   setSilent(true);
   if (map.cursors) drawCursor = map.cursors.push('crosshair');
   renderDraw();
@@ -705,22 +735,29 @@ function onDrawClick(e) {
 }
 
 function finishDraw() {
-  if (verts.length < 3) {
+  const isLine = drawKind === 'line';
+  const min = isLine ? 2 : 3;
+  if (verts.length < min) {
     const h = document.getElementById('drawHint');
-    h.textContent = t('areaNeed');
-    setTimeout(() => { h.textContent = t('drawHint'); }, 3000);
+    h.textContent = t(isLine ? 'lineNeed' : 'areaNeed');
+    setTimeout(() => { h.textContent = t(isLine ? 'lineHint' : 'drawHint'); }, 3000);
     return;
   }
   const text = areaToText(verts);
-  const c = centerOf(verts);
+  // Для области опорная точка это центр, для линии это средняя точка на самой линии
+  const c = isLine ? verts[Math.floor(verts.length / 2)] : centerOf(verts);
   const n = verts.length;
   stopDraw(true);
   copyText(text).then(ok => {
-    const form = formLinkFor({ coords: c[0].toFixed(6) + ', ' + c[1].toFixed(6), area: text });
+    const form = formLinkFor({
+      coords: c[0].toFixed(6) + ', ' + c[1].toFixed(6),
+      area: isLine ? '' : text,
+      line: isLine ? text : '',
+    });
     const label = form.prefilled ? t('suggestHere') : t('add');
     map.balloon.open(c, {
-      contentHeader: '<p class="b-name">' + esc(t('areaTitle', { n })) + '</p>',
-      contentBody: '<p class="b-desc">' + esc(t(ok ? 'areaCopied' : 'copyFailed')) + '</p>',
+      contentHeader: '<p class="b-name">' + esc(t(isLine ? 'lineTitle' : 'areaTitle', { n })) + '</p>',
+      contentBody: '<p class="b-desc">' + esc(t(ok ? (isLine ? 'lineCopied' : 'areaCopied') : 'copyFailed')) + '</p>',
       contentFooter: '<div class="b-actions">' +
         (form.url ? '<a class="b-link" href="' + esc(form.url) + '" target="_blank" rel="noopener">' + esc(label) + '</a>' : '') +
         '<button type="button" class="b-btn" data-copy="' + esc(text) + '">' + esc(t('copyBtn')) + '</button>' +
@@ -739,8 +776,8 @@ function onPick(e) {
 }
 
 // Проверка границы области, пришедшей с сервера
-function cleanArea(a) {
-  if (!Array.isArray(a) || a.length < 3 || a.length > 500) return null;
+function cleanPath(a, min) {
+  if (!Array.isArray(a) || a.length < min || a.length > 500) return null;
   const ring = [];
   for (const v of a) {
     if (!Array.isArray(v)) return null;
@@ -749,6 +786,28 @@ function cleanArea(a) {
     ring.push([la, lo]);
   }
   return ring;
+}
+
+// Линия (ручей, дорога, тропа)
+function makeLine(p, path) {
+  const line = new ymaps.Polyline(path, {
+    hintContent: esc(p.name),
+    balloonContentHeader: '<p class="b-name">' + esc(p.name) + '</p>',
+    balloonContentBody: balloonBody(p),
+  }, {
+    strokeColor: LINE_COLOR,
+    strokeWidth: 4,
+    hasHint: !IS_TOUCH,
+  });
+  if (!IS_TOUCH) {
+    line.events.add('contextmenu', e => {
+      if (e.stopPropagation) e.stopPropagation();
+      if (!pickEnabled || drawing) return;
+      showPick(e.get('coords'));
+    });
+  }
+  placemarks.push({ pm: line, p });
+  return line;
 }
 
 function makeArea(p, ring) {
@@ -869,8 +928,10 @@ async function load() {
         map.geoObjects.add(g);
       }
       counts.set(p.type, (counts.get(p.type) || 0) + 1);
-      const ring = cleanArea(p.area);
+      const ring = cleanPath(p.area, 3);
       if (ring) groups.get(p.type).add(makeArea(p, ring));
+      const path = cleanPath(p.line, 2);
+      if (path) groups.get(p.type).add(makeLine(p, path));
       groups.get(p.type).add(makePlacemark(p));
     });
 
@@ -898,7 +959,8 @@ document.getElementById('pickToggle').addEventListener('change', e => {
   document.getElementById('hint').hidden = !pickEnabled;
   if (!pickEnabled && map) map.balloon.close();
 });
-document.getElementById('drawBtn').addEventListener('click', () => { drawing ? stopDraw(false) : startDraw(); });
+document.getElementById('drawBtn').addEventListener('click', () => { drawing ? stopDraw(false) : startDraw('area'); });
+document.getElementById('lineBtn').addEventListener('click', () => { drawing ? stopDraw(false) : startDraw('line'); });
 document.getElementById('drawUndo').addEventListener('click', () => { verts.pop(); renderDraw(); });
 document.getElementById('drawClear').addEventListener('click', () => { verts = []; renderDraw(); });
 document.getElementById('drawDone').addEventListener('click', finishDraw);
