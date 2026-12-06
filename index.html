@@ -155,13 +155,23 @@
   .draw-actions button:hover { border-color: var(--accent); }
   #drawDone { background: var(--accent); color: #fff; border-color: var(--accent); }
   @media (prefers-color-scheme: dark) { #drawDone { color: #10201a; } }
+  .top { margin: 0 20px 10px; }
+  .top .draw-btn { width: 100%; }
+  .top-list { list-style: none; margin: 8px 0 0; padding: 0; max-height: 240px; overflow-y: auto; font-size: 14px; }
+  .top-list[hidden] { display: none; }
+  .top-list li { display: flex; align-items: baseline; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+  .top-rank { width: 22px; flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .top-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .top-num { color: var(--muted); font-variant-numeric: tabular-nums; }
+  #topBtn::after { content: ' \25BE'; }
+  #topBtn[aria-expanded="true"]::after { content: ' \25B4'; }
   .opt { display: flex; align-items: center; gap: 10px; margin: 0 20px 8px; cursor: pointer; font-size: 14px; }
   .opt input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
 
   @media (max-width: 760px) {
     body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
     aside { border-right: 0; border-bottom: 1px solid var(--line); max-height: 46vh; }
-    aside.collapsed #types, aside.collapsed .tools, aside.collapsed .opt, aside.collapsed .hint { display: none; }
+    aside.collapsed #types, aside.collapsed .tools, aside.collapsed .opt, aside.collapsed .hint, aside.collapsed .top { display: none; }
     header {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
@@ -203,6 +213,10 @@
         <button type="button" id="drawDone"></button>
       </div>
     </div>
+  </div>
+  <div class="top" id="topBox" hidden>
+    <button type="button" id="topBtn" class="draw-btn" aria-expanded="false"></button>
+    <ol id="topList" class="top-list" hidden></ol>
   </div>
   <div class="tools">
     <button type="button" id="all"></button>
@@ -257,6 +271,9 @@ const LINE_COLOR = '#2b6c8f';
 
 // Центр и масштаб карты, пока нет точек. Центр: [широта, долгота]
 const DEFAULT_VIEW = { center: [55.75, 37.62], zoom: 5 };
+
+// Сколько авторов показывать в списке «Топ авторов»
+const TOP_AUTHORS = 10;
 
 // Размер значков зависит от масштаба карты. Масштаб карты в Яндекс Картах это число от 0 до 21:
 // чем больше число, тем ближе карта. На zoomFull и ближе значки обычного размера,
@@ -325,6 +342,7 @@ const I18N = {
     copyBtn: 'Копировать',
     suggestHere: 'Предложить топоним здесь',
     author: 'Автор: {name}',
+    topBtn: '🏆 Топ авторов',
     drawBtn: 'Нарисовать область',
     lineBtn: 'Нарисовать линию',
     lineHint: 'Нажимайте на карту, чтобы отметить точки линии. Нужно не меньше двух точек.',
@@ -456,6 +474,7 @@ function applyTexts() {
   document.getElementById('pickLabel').textContent = t(IS_TOUCH ? 'pickToggleTouch' : 'pickToggle');
   document.getElementById('pickToggle').checked = pickEnabled;
   updateDrawUI();
+  renderTop();
   addEl.textContent = t('add');
 
   const url = FORM_URLS[lang] || FORM_URLS.ru || '';
@@ -861,6 +880,44 @@ function applyPinScale(force) {
   pinObjects.forEach(pm => pm.options.set('iconShape', { type: 'Circle', coordinates: [0, 0], radius }));
 }
 
+/* ----- Топ авторов ----- */
+
+let topData = [];   // [{ name, n }, ...] от большего числа топонимов к меньшему
+
+// Каждый топоним считается один раз (метка вместе с областью или линией это один топоним).
+// «Иван» и «иван » считаются одним автором.
+function computeTop(points) {
+  const byKey = new Map();
+  points.forEach(p => {
+    const name = String(p.author || '').trim();
+    if (!name) return;
+    const key = name.toLowerCase().replace(/\s+/g, ' ');
+    const rec = byKey.get(key) || { name, n: 0 };
+    rec.n += 1;
+    byKey.set(key, rec);
+  });
+  topData = [...byKey.values()]
+    .sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'ru'))
+    .slice(0, TOP_AUTHORS);
+}
+
+function renderTop() {
+  const box = document.getElementById('topBox');
+  const list = document.getElementById('topList');
+  const btn = document.getElementById('topBtn');
+  box.hidden = topData.length === 0;       // если никто не указал ник, кнопки нет
+  btn.textContent = t('topBtn');
+  list.replaceChildren();
+  topData.forEach((a, i) => {
+    const li = document.createElement('li');
+    const rank = document.createElement('span'); rank.className = 'top-rank'; rank.textContent = (i + 1) + '.';
+    const nm = document.createElement('span'); nm.className = 'top-name'; nm.textContent = a.name;
+    const num = document.createElement('span'); num.className = 'top-num'; num.textContent = a.n;
+    li.append(rank, nm, num);
+    list.append(li);
+  });
+}
+
 /* ----- Список видов ----- */
 
 function rebuildLegend() {
@@ -964,6 +1021,8 @@ async function load() {
       groups.get(p.type).add(makePlacemark(p));
     });
 
+    computeTop(points);
+    renderTop();
     if (points.length) setCount('count', points.length); else setCount('empty');
     applyPinScale(true);
 
@@ -988,6 +1047,11 @@ document.getElementById('pickToggle').addEventListener('change', e => {
   try { localStorage.setItem('pick', pickEnabled ? '1' : '0'); } catch (err) {}
   document.getElementById('hint').hidden = !pickEnabled;
   if (!pickEnabled && map) map.balloon.close();
+});
+document.getElementById('topBtn').addEventListener('click', e => {
+  const open = e.currentTarget.getAttribute('aria-expanded') !== 'true';
+  e.currentTarget.setAttribute('aria-expanded', String(open));
+  document.getElementById('topList').hidden = !open;
 });
 document.getElementById('drawBtn').addEventListener('click', () => { drawing ? stopDraw(false) : startDraw('area'); });
 document.getElementById('lineBtn').addEventListener('click', () => { drawing ? stopDraw(false) : startDraw('line'); });
