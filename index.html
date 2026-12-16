@@ -272,6 +272,21 @@ const LINE_COLOR = '#2b6c8f';
 // Центр и масштаб карты, пока нет точек. Центр: [широта, долгота]
 const DEFAULT_VIEW = { center: [55.75, 37.62], zoom: 5 };
 
+// Служебные поля формы для исправления топонимов (номера вида 'entry.1234567890').
+// Они общие для обоих языков. Пока пусто, кнопки «Исправить» на карте нет.
+//   type, name, desc, nick: поля «Вид топонима», «Название», «Описание», «Ник»
+//   key:  поле «Ключ автора»: сюда подставляется случайный ключ из браузера человека,
+//         по нему скрипт узнаёт автора и сразу одобряет его исправления
+//   edit: поле «Исправляет»: сюда подставляется номер исправляемого топонима
+const FORM_FIELDS = {
+  type: '',
+  name: '',
+  desc: '',
+  nick: '',
+  key: '',
+  edit: '',
+};
+
 // Сколько авторов показывать в списке «Топ авторов»
 const TOP_AUTHORS = 10;
 
@@ -343,6 +358,7 @@ const I18N = {
     suggestHere: 'Предложить топоним здесь',
     author: 'Автор: {name}',
     topBtn: '🏆 Топ авторов',
+    editBtn: 'Исправить',
     drawBtn: 'Нарисовать область',
     lineBtn: 'Нарисовать линию',
     lineHint: 'Нажимайте на карту, чтобы отметить точки линии. Нужно не меньше двух точек.',
@@ -477,7 +493,7 @@ function applyTexts() {
   renderTop();
   addEl.textContent = t('add');
 
-  const url = FORM_URLS[lang] || FORM_URLS.ru || '';
+  const url = formLinkFor({}).url;
   if (url.startsWith('http')) { addEl.href = url; addEl.hidden = false; } else { addEl.hidden = true; }
 
   countEl.textContent = countState.key === 'count' ? t('count', { n: countState.n }) : t(countState.key);
@@ -511,7 +527,8 @@ function esc(s) {
 function balloonBody(p) {
   return '<p class="b-type">' + esc(typeLabel(p.type)) + '</p>' +
     (p.description ? '<p class="b-desc">' + esc(p.description).replace(/\n/g, '<br>') + '</p>' : '') +
-    (p.author ? '<p class="b-author">' + esc(t('author', { name: p.author })) + '</p>' : '');
+    (p.author ? '<p class="b-author">' + esc(t('author', { name: p.author })) + '</p>' : '') +
+    (editLink(p) ? '<p class="b-actions"><a class="b-link" href="' + esc(editLink(p)) + '" target="_blank" rel="noopener">' + esc(t('editBtn')) + '</a></p>' : '');
 }
 
 function loadYandex(key) {
@@ -641,22 +658,66 @@ function copyText(text) {
 }
 
 // Ссылка на форму с уже подставленными координатами (если указан номер поля)
+// Ключ автора: случайное число, которое создаётся один раз и хранится только в браузере человека.
+// По нему скрипт понимает, что исправление прислал тот же человек, который создавал топоним.
+function authorKey() {
+  try {
+    let k = localStorage.getItem('authorKey');
+    if (!k) {
+      const a = new Uint8Array(16);
+      crypto.getRandomValues(a);
+      k = Array.from(a, b => b.toString(16).padStart(2, '0')).join('');
+      localStorage.setItem('authorKey', k);
+    }
+    return k;
+  } catch (e) { return ''; }
+}
+
+// Ссылка на форму; fields: coords, area, line, type, name, desc, nick, edit (всё необязательное).
+// prefilled = true, если подставлено что-то кроме служебного ключа.
 function formLinkFor(fields) {
+  fields = fields || {};
   const base = FORM_URLS[lang] || FORM_URLS.ru || '';
   if (!base.startsWith('http')) return { url: '', prefilled: false };
   let u;
   try { u = new URL(base); } catch (e) { return { url: base, prefilled: false }; }
 
-  let any = false;
-  [[FORM_ENTRY, fields.coords], [FORM_ENTRY_AREA, fields.area], [FORM_ENTRY_LINE, fields.line]].forEach(([cfg, value]) => {
-    let entry = ((cfg && (cfg[lang] || cfg.ru)) || '').trim();
+  let any = false, content = false;
+  const set = (entry, value, isService) => {
+    entry = String(entry || '').trim();
     if (!entry || !value) return;
     if (!/^entry\./.test(entry)) entry = 'entry.' + entry;
     if (!any) u.searchParams.set('usp', 'pp_url');
     u.searchParams.set(entry, value);
     any = true;
-  });
-  return { url: any ? u.toString() : base, prefilled: any };
+    if (!isService) content = true;
+  };
+  const byLang = cfg => (cfg && (cfg[lang] || cfg.ru)) || '';
+
+  set(byLang(FORM_ENTRY), fields.coords);
+  set(byLang(FORM_ENTRY_AREA), fields.area);
+  set(byLang(FORM_ENTRY_LINE), fields.line);
+  set(FORM_FIELDS.type, fields.type);
+  set(FORM_FIELDS.name, fields.name);
+  set(FORM_FIELDS.desc, fields.desc);
+  set(FORM_FIELDS.nick, fields.nick);
+  set(FORM_FIELDS.edit, fields.edit, true);
+  if (String(FORM_FIELDS.key || '').trim()) set(FORM_FIELDS.key, authorKey(), true);
+  return { url: any ? u.toString() : base, prefilled: content };
+}
+
+// Ссылка «Исправить» для топонима: форма с его данными, исправляемый номер уже вписан
+function editLink(p) {
+  if (!p.id || !String(FORM_FIELDS.edit || '').trim()) return '';
+  const f = {
+    edit: p.id, type: p.type, name: p.name, desc: p.description, nick: p.author || '',
+    coords: Number(p.lat).toFixed(6) + ', ' + Number(p.lon).toFixed(6),
+  };
+  const ring = cleanPath(p.area, 3);
+  const path = cleanPath(p.line, 2);
+  if (ring) f.area = areaToText(ring);
+  if (path) f.line = areaToText(path);
+  return formLinkFor(f).url;
 }
 
 function showPick(coords) {
