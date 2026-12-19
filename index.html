@@ -6,22 +6,22 @@
 <title>Карта топонимов</title>
 <style>
   :root {
-    --bg: #f1f0ee;
-    --panel: #fafaf8;
-    --ink: #28241c;
-    --muted: #6b6a5b;
-    --line: #d7d4cd;
-    --accent: #6a5d2c;
+    --bg: #eef1ee;
+    --panel: #f8faf8;
+    --ink: #1c2823;
+    --muted: #5b6b64;
+    --line: #cdd7d1;
+    --accent: #2c6a4f;
     color-scheme: light dark;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #1b1915;
-      --panel: #24221c;
-      --ink: #ebeae4;
-      --muted: #a5a194;
-      --line: #403e33;
-      --accent: #c1b16f;
+      --bg: #151b18;
+      --panel: #1c2420;
+      --ink: #e4ebe7;
+      --muted: #94a59c;
+      --line: #33403a;
+      --accent: #6fc19a;
     }
   }
   * { box-sizing: border-box; }
@@ -110,6 +110,12 @@
   /* Значок на карте */
   /* Значок сдвигается стилями, а не опцией iconOffset: так область нажатия совпадает с картинкой */
   .pin-wrap { position: relative; }
+  /* Точка в углу значка: у этого топонима есть область или линия, она раскрывается по нажатию на значок */
+  .pin.has-shape::after {
+    content: ''; position: absolute; right: -2px; bottom: -2px;
+    width: 13px; height: 13px; box-sizing: border-box; border-radius: 50%;
+    background: var(--area-color, #2c6a4f); border: 2px solid #ffffff;
+  }
   .pin {
     position: absolute; left: -20px; top: -20px;
     width: 40px; height: 40px;
@@ -279,12 +285,12 @@ const DEFAULT_VIEW = { center: [55.75, 37.62], zoom: 5 };
 //         по нему скрипт узнаёт автора и сразу одобряет его исправления
 //   edit: поле «Исправляет»: сюда подставляется номер исправляемого топонима
 const FORM_FIELDS = {
-  type: 'entry.544887168',
-  name: 'entry.1800132254',
-  desc: 'entry.1594902882',
-  nick: 'entry.1172526675',
-  key: 'entry.564862798',
-  edit: 'entry.1525251514',
+  type: '',
+  name: '',
+  desc: '',
+  nick: '',
+  key: '',
+  edit: '',
 };
 
 // Сколько авторов показывать в списке «Топ авторов»
@@ -307,9 +313,9 @@ const PIN_STROKE = '#2c6a4f';
 // (форма остаётся на русском), а подписи для сайта задаются ниже в I18N.
 const TYPES = [
   { name: 'Родник, ключ',                    icon: '💧' },
-  { name: 'Ручей, река',                     icon: '🐬' },
-  { name: 'Озеро, пруд, старица',            icon: '🌌' },
-  { name: 'Болото',                          icon: '🕳️' },
+  { name: 'Ручей, река',                     icon: '🌊' },
+  { name: 'Озеро, пруд, старица',            icon: '🏞️' },
+  { name: 'Болото',                          icon: '🌿' },
   { name: 'Овраг, балка, лог',               icon: '🕳️' },
   { name: 'Холм, гора, косогор',             icon: '⛰️' },
   { name: 'Лес, роща',                       icon: '🌲' },
@@ -321,7 +327,7 @@ const TYPES = [
   { name: 'Колодец',                         icon: '🪣' },
   { name: 'Часть селения (улица, конец)',    icon: '🏘️' },
   { name: 'Усадьба, двор, починок',          icon: '🏠' },
-  { name: 'Мельница, промысловое место',     icon: '🏠' },
+  { name: 'Мельница, промысловое место',     icon: '⚙️' },
   { name: 'Кладбище, могила',                icon: '🪦' },
   { name: 'Святое место, часовня, крест',    icon: '⛪' },
   { name: 'Курган, городище',                icon: '🗿' },
@@ -607,7 +613,7 @@ function pinLayout(shape) {
       def.svg + '</g></svg>';
     const style = "background-image:url('data:image/svg+xml," + encodeURIComponent(svg) + "');font-size:" + def.font + 'px';
     pinLayouts[key] = ymaps.templateLayoutFactory.createClass(
-      '<div class="pin-wrap"><div class="pin" style="' + style + '">{{ properties.icon }}</div></div>'
+      '<div class="pin-wrap"><div class="pin {{ properties.pinCls }}" style="' + style + '">{{ properties.icon }}</div></div>'
     );
   }
   return pinLayouts[key];
@@ -615,9 +621,10 @@ function pinLayout(shape) {
 
 const shapeOf = name => (TYPES.find(t => t.name === name) || {}).shape || PIN_SHAPE;
 
-function makePlacemark(p) {
+function makePlacemark(p, hasShape) {
   const pm = new ymaps.Placemark([p.lat, p.lon], {
     icon: iconOf(p.type),
+    pinCls: hasShape ? 'has-shape' : '',
     hintContent: esc(p.name),
     balloonContentHeader: '<p class="b-name">' + esc(p.name) + '</p>',
     balloonContentBody: balloonBody(p),
@@ -721,6 +728,7 @@ function editLink(p) {
 }
 
 function showPick(coords) {
+  hideShapes();
   const text = coords[0].toFixed(6) + ', ' + coords[1].toFixed(6);
   copyText(text).then(ok => {
     const form = formLinkFor({ coords: text });
@@ -799,6 +807,7 @@ function updateDrawUI() {
 
 function startDraw(kind) {
   if (!map) return;
+  hideShapes();
   map.balloon.close();
   drawing = true; drawKind = kind; verts = []; areaShown = false;
   setSilent(true);
@@ -941,6 +950,27 @@ function applyPinScale(force) {
   pinObjects.forEach(pm => pm.options.set('iconShape', { type: 'Circle', coordinates: [0, 0], radius }));
 }
 
+/* ----- Области и линии раскрываются по нажатию на значок ----- */
+
+const shapesOf = new Map();    // значок -> его области и линии (на карте они появляются только по нажатию)
+const pinTypeOf = new Map();   // значок -> вид топонима
+let activePin = null;          // значок, область которого сейчас показана
+
+function showShapes(pm) {
+  if (!map || activePin === pm) return;
+  hideShapes();                                  // область прежнего топонима убираем
+  const list = shapesOf.get(pm);
+  if (!list) return;                             // у этого топонима области нет
+  list.forEach(shape => map.geoObjects.add(shape));
+  activePin = pm;
+}
+
+function hideShapes() {
+  if (!map || !activePin) return;
+  (shapesOf.get(activePin) || []).forEach(shape => map.geoObjects.remove(shape));
+  activePin = null;
+}
+
 /* ----- Топ авторов ----- */
 
 let topData = [];   // [{ name, n }, ...] от большего числа топонимов к меньшему
@@ -1012,6 +1042,7 @@ function toggle(name, on) {
   visible.set(name, on);
   const g = groups.get(name);
   if (!g || !map) return;
+  if (!on && activePin && pinTypeOf.get(activePin) === name) hideShapes();
   on ? map.geoObjects.add(g) : map.geoObjects.remove(g);
 }
 
@@ -1045,11 +1076,15 @@ async function load() {
     // Рисование области: нажатия добавляют углы, пока включён режим рисования
     drawPreview = new ymaps.GeoObjectCollection();
     map.geoObjects.add(drawPreview);
+    document.documentElement.style.setProperty('--area-color', AREA_COLOR);
+    document.documentElement.style.setProperty('--line-color', LINE_COLOR);
     map.events.add('click', onDrawClick);
     map.events.add('boundschange', () => applyPinScale(false));
     if (map.balloon.events) {
       map.balloon.events.add('close', () => {
         if (areaShown && !drawing) { areaShown = false; verts = []; renderDraw(); }
+        // Окно закрыли: убираем область. Если тут же открылось другое окно (нажали на соседний значок), оставляем.
+        setTimeout(() => { if (activePin && !map.balloon.isOpen()) hideShapes(); }, 0);
       });
     }
 
@@ -1076,10 +1111,15 @@ async function load() {
       }
       counts.set(p.type, (counts.get(p.type) || 0) + 1);
       const ring = cleanPath(p.area, 3);
-      if (ring) groups.get(p.type).add(makeArea(p, ring));
       const path = cleanPath(p.line, 2);
-      if (path) groups.get(p.type).add(makeLine(p, path));
-      groups.get(p.type).add(makePlacemark(p));
+      const pin = makePlacemark(p, !!(ring || path));
+      const shapes = [];
+      if (ring) shapes.push(makeArea(p, ring));
+      if (path) shapes.push(makeLine(p, path));
+      if (shapes.length) shapesOf.set(pin, shapes);   // добавим на карту, когда нажмут на значок
+      pinTypeOf.set(pin, p.type);
+      pin.events.add('click', () => showShapes(pin));
+      groups.get(p.type).add(pin);
     });
 
     computeTop(points);
