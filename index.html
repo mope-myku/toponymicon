@@ -140,6 +140,7 @@
     text-decoration: none; cursor: pointer;
   }
   .b-btn { background: #fff; color: #2c6a4f; }
+  .b-btn.b-del { color: #a8323a; border-color: #a8323a; }
   .hint { margin: 0 20px 12px; font-size: 13px; color: var(--muted); }
   .draw { margin: 0 20px 10px; }
   .draw-modes { display: flex; gap: 8px; }
@@ -363,6 +364,12 @@ const I18N = {
     copyBtn: 'Копировать',
     suggestHere: 'Предложить топоним здесь',
     author: 'Автор: {name}',
+    delBtn: 'Удалить',
+    delConfirm: 'Удалить топоним «{name}»?',
+    delSending: 'Отправляем запрос…',
+    delDone: 'Топоним удалён',
+    delRequested: 'Запрос на удаление отправлен модераторам. Топоним исчезнет с карты после их одобрения.',
+    delError: 'Не удалось отправить запрос. Попробуйте позже.',
     topBtn: '🏆 Топ авторов',
     editBtn: 'Исправить',
     drawBtn: 'Нарисовать область',
@@ -534,7 +541,16 @@ function balloonBody(p) {
   return '<p class="b-type">' + esc(typeLabel(p.type)) + '</p>' +
     (p.description ? '<p class="b-desc">' + esc(p.description).replace(/\n/g, '<br>') + '</p>' : '') +
     (p.author ? '<p class="b-author">' + esc(t('author', { name: p.author })) + '</p>' : '') +
-    (editLink(p) ? '<p class="b-actions"><a class="b-link" href="' + esc(editLink(p)) + '" target="_blank" rel="noopener">' + esc(t('editBtn')) + '</a></p>' : '');
+    actionsHtml(p);
+}
+
+// Кнопки в окне топонима: «Исправить» (ссылка на форму) и «Удалить»
+function actionsHtml(p) {
+  const edit = editLink(p);
+  const html =
+    (edit ? '<a class="b-link" href="' + esc(edit) + '" target="_blank" rel="noopener">' + esc(t('editBtn')) + '</a>' : '') +
+    (p.id ? '<button type="button" class="b-btn b-del" data-del="' + esc(p.id) + '">' + esc(t('delBtn')) + '</button>' : '');
+  return html ? '<p class="b-actions">' + html + '</p>' : '';
 }
 
 function loadYandex(key) {
@@ -971,6 +987,85 @@ function hideShapes() {
   activePin = null;
 }
 
+/* ----- Удаление топонима ----- */
+
+const toponymById = new Map();   // id -> { p, pin }
+let allPoints = [];              // все показанные топонимы (для счётчиков и топа авторов)
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// Убирает топоним с карты и из счётчиков, не перезагружая страницу
+function removeToponymLocal(id) {
+  const rec = toponymById.get(id);
+  if (!rec) return;
+  const { p, pin } = rec;
+  if (activePin === pin) hideShapes();
+  const g = groups.get(p.type);
+  if (g) g.remove(pin);
+  const gone = new Set([pin].concat(shapesOf.get(pin) || []));
+  for (let i = placemarks.length - 1; i >= 0; i--) if (gone.has(placemarks[i].pm)) placemarks.splice(i, 1);
+  const k = pinObjects.indexOf(pin);
+  if (k >= 0) pinObjects.splice(k, 1);
+  shapesOf.delete(pin);
+  pinTypeOf.delete(pin);
+  toponymById.delete(id);
+  counts.set(p.type, Math.max(0, (counts.get(p.type) || 1) - 1));
+  allPoints = allPoints.filter(x => x.id !== id);
+  computeTop(allPoints);
+  renderTop();
+  rebuildLegend();
+  if (allPoints.length) setCount('count', allPoints.length); else setCount('empty');
+  map.balloon.close();
+}
+
+async function fetchFresh() {
+  const sep = DATA_URL.includes('?') ? '&' : '?';
+  const res = await fetch(DATA_URL + sep + 't=' + Date.now());
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  return res.json();
+}
+
+// Автор удаляет сразу, не автор отправляет запрос модераторам.
+// Ответ сервера из браузера прочитать нельзя, поэтому после запроса смотрим на свежие данные:
+// если топоним пропал, значит, удалил автор.
+async function requestDelete(id) {
+  const rec = toponymById.get(id);
+  if (!rec) return;
+  if (!confirm(t('delConfirm', { name: rec.p.name }))) return;
+  showStatus('delSending');
+  try {
+    await fetch(DATA_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'delete', id, key: authorKey() }),
+    });
+  } catch (e) {
+    showStatus('delError');
+    setTimeout(hideStatus, 6000);
+    return;
+  }
+  for (let i = 0; i < 4; i++) {
+    await sleep(1500);
+    try {
+      const fresh = await fetchFresh();
+      if (!fresh.some(x => x.id === id)) {
+        removeToponymLocal(id);
+        showStatus('delDone');
+        setTimeout(hideStatus, 4000);
+        return;
+      }
+    } catch (e) { /* пробуем ещё раз */ }
+  }
+  showStatus('delRequested');
+  setTimeout(hideStatus, 9000);
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-del]');
+  if (b) requestDelete(b.dataset.del);
+});
+
 /* ----- Топ авторов ----- */
 
 let topData = [];   // [{ name, n }, ...] от большего числа топонимов к меньшему
@@ -1118,10 +1213,12 @@ async function load() {
       if (path) shapes.push(makeLine(p, path));
       if (shapes.length) shapesOf.set(pin, shapes);   // добавим на карту, когда нажмут на значок
       pinTypeOf.set(pin, p.type);
+      if (p.id) toponymById.set(p.id, { p, pin });
       pin.events.add('click', () => showShapes(pin));
       groups.get(p.type).add(pin);
     });
 
+    allPoints = points.slice();
     computeTop(points);
     renderTop();
     if (points.length) setCount('count', points.length); else setCount('empty');
