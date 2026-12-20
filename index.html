@@ -235,105 +235,64 @@
 <div id="map" role="application"></div>
 <div id="status" hidden></div>
 
+<script src="config.js"></script>
 <script>
-/* ================== НАСТРОЙКИ ================== */
+/* ================== НАСТРОЙКИ ==================
+   Личные настройки (ключи, адреса, номера полей формы) лежат в отдельном файле config.js.
+   Он подключается выше и при обновлении сайта не меняется, поэтому ничего не пропадает.
+   Здесь только значения по умолчанию на случай, если в config.js чего-то нет. */
 
-// Ключ Яндекс Карт (кабинет разработчика, продукт «JavaScript API и HTTP Геокодер»)
-const YANDEX_KEY = '0904c216-9d48-4c01-9fdb-daa4bf61b96c';
-
-// Адрес веб-приложения Apps Script (заканчивается на /exec)
-const DATA_URL = 'https://script.google.com/macros/s/AKfycbyKzNW0mcK-gcd_JOwZ6L8i89310FG_Y4zXhfE0kSTTyllEh7wCT0PmZu9lvpweo2Iu/exec';
-
-// Ссылки на форму. Для чувашского можно указать отдельную форму;
-// если оставить пустым, будет использована русская.
-const FORM_URLS = {
-  ru: 'https://docs.google.com/forms/d/e/1FAIpQLScBFj6w1t2vVsiYipM7D56J1QSOw7-cZ3fkkbZqpxaRhSj55w/viewform',
-  cv: '',
+const DEFAULT_CONFIG = {
+  YANDEX_KEY: '',
+  DATA_URL: '',
+  FORM_URLS: { ru: '', cv: '' },
+  FORM_ENTRY: { ru: '', cv: '' },
+  FORM_ENTRY_AREA: { ru: '', cv: '' },
+  FORM_ENTRY_LINE: { ru: '', cv: '' },
+  FORM_FIELDS: { type: '', name: '', desc: '', nick: '', key: '', edit: '' },
+  AREA_COLOR: '#2c6a4f',
+  LINE_COLOR: '#2b6c8f',
+  DEFAULT_VIEW: { center: [55.75, 37.62], zoom: 5 },
+  TOP_AUTHORS: 10,
+  PIN_SCALE: { zoomFull: 12, zoomMin: 6, minScale: 0.5 },
+  PIN_SHAPE: 'diamond',
+  PIN_STROKE: '#2c6a4f',
+  // Виды топонимов. name должен ТОЧНО совпадать с вариантом в выпадающем списке формы
+  // (форма остаётся на русском), а подписи для сайта задаются ниже в I18N.
+  TYPES: [
+    { name: 'Родник, ключ',                    icon: '💧' },
+    { name: 'Ручей, река',                     icon: '🌊' },
+    { name: 'Озеро, пруд, старица',            icon: '🏞️' },
+    { name: 'Болото',                          icon: '🌿' },
+    { name: 'Овраг, балка, лог',               icon: '🕳️' },
+    { name: 'Холм, гора, косогор',             icon: '⛰️' },
+    { name: 'Лес, роща',                       icon: '🌲' },
+    { name: 'Поле, луг, покос',                icon: '🌾' },
+    { name: 'Приметное дерево',                icon: '🌳' },
+    { name: 'Камень, валун',                   icon: '🪨' },
+    { name: 'Брод, мост, переправа',           icon: '🌉' },
+    { name: 'Дорога, тропа',                   icon: '🥾' },
+    { name: 'Колодец',                         icon: '🪣' },
+    { name: 'Часть селения (улица, конец)',    icon: '🏘️' },
+    { name: 'Усадьба, двор, починок',          icon: '🏠' },
+    { name: 'Мельница, промысловое место',     icon: '⚙️' },
+    { name: 'Кладбище, могила',                icon: '🪦' },
+    { name: 'Святое место, часовня, крест',    icon: '⛪' },
+    { name: 'Курган, городище',                icon: '🗿' },
+    { name: 'Другое',                          icon: '📍' },
+  ],
+  I18N_CUSTOM: {},
 };
 
-// Номер поля «Координаты» в форме, чтобы координаты клика подставлялись в форму сами.
-// Как его найти, написано в инструкции. Вид: 'entry.1234567890'. Пусто = не подставлять.
-const FORM_ENTRY = {
-  ru: 'entry.1738880944',
-  cv: '',   // пусто = берётся значение для ru
-};
-
-// Номер поля «Граница области» в форме (вид 'entry.1234567890'), чтобы нарисованная область
-// подставлялась в форму сама. Пусто = не подставлять.
-const FORM_ENTRY_AREA = {
-  ru: 'entry.448212337',
-  cv: '',
-};
-
-// Номер поля «Линия» в форме (так же, как для области). Пусто = не подставлять.
-const FORM_ENTRY_LINE = {
-  ru: 'entry.1961771220',
-  cv: '',
-};
-
-// Цвет границ областей (оттенок вида #RRGGBB; заливка берётся полупрозрачной)
-const AREA_COLOR = '#2c6a4f';
-// Цвет линий (ручьи, дороги, тропы), тоже вида #RRGGBB
-const LINE_COLOR = '#2b6c8f';
-
-// Центр и масштаб карты, пока нет точек. Центр: [широта, долгота]
-const DEFAULT_VIEW = { center: [55.75, 37.62], zoom: 5 };
-
-// Служебные поля формы для исправления топонимов (номера вида 'entry.1234567890').
-// Они общие для обоих языков. Пока пусто, кнопки «Исправить» на карте нет.
-//   type, name, desc, nick: поля «Вид топонима», «Название», «Описание», «Ник»
-//   key:  поле «Ключ автора»: сюда подставляется случайный ключ из браузера человека,
-//         по нему скрипт узнаёт автора и сразу одобряет его исправления
-//   edit: поле «Исправляет»: сюда подставляется номер исправляемого топонима
-const FORM_FIELDS = {
-  type: '',
-  name: '',
-  desc: '',
-  nick: '',
-  key: '',
-  edit: '',
-};
-
-// Сколько авторов показывать в списке «Топ авторов»
-const TOP_AUTHORS = 10;
-
-// Размер значков зависит от масштаба карты. Масштаб карты в Яндекс Картах это число от 0 до 21:
-// чем больше число, тем ближе карта. На zoomFull и ближе значки обычного размера,
-// на zoomMin и дальше уменьшаются до minScale от обычного (0.5 = вдвое меньше), между ними плавно.
-// Чтобы значки не менялись, поставьте minScale: 1.
-const PIN_SCALE = { zoomFull: 12, zoomMin: 6, minScale: 0.5 };
-
-// Форма значков на карте для всех видов: 'circle' (круг), 'square' (квадрат со скруглением),
-// 'diamond' (ромб), 'hexagon' (шестиугольник), 'star' (восьмиконечная звезда).
-// Для отдельного вида можно задать свою форму: добавьте в его строку в TYPES, например shape: 'star'.
-const PIN_SHAPE = 'diamond';
-// Цвет контура значков
-const PIN_STROKE = '#2c6a4f';
-
-// Виды топонимов. name должен ТОЧНО совпадать с вариантом в выпадающем списке формы
-// (форма остаётся на русском), а подписи для сайта задаются ниже в I18N.
-const TYPES = [
-  { name: 'Родник, ключ',                    icon: '💧' },
-  { name: 'Ручей, река',                     icon: '🌊' },
-  { name: 'Озеро, пруд, старица',            icon: '🏞️' },
-  { name: 'Болото',                          icon: '🌿' },
-  { name: 'Овраг, балка, лог',               icon: '🕳️' },
-  { name: 'Холм, гора, косогор',             icon: '⛰️' },
-  { name: 'Лес, роща',                       icon: '🌲' },
-  { name: 'Поле, луг, покос',                icon: '🌾' },
-  { name: 'Приметное дерево',                icon: '🌳' },
-  { name: 'Камень, валун',                   icon: '🪨' },
-  { name: 'Брод, мост, переправа',           icon: '🌉' },
-  { name: 'Дорога, тропа',                   icon: '🥾' },
-  { name: 'Колодец',                         icon: '🪣' },
-  { name: 'Часть селения (улица, конец)',    icon: '🏘️' },
-  { name: 'Усадьба, двор, починок',          icon: '🏠' },
-  { name: 'Мельница, промысловое место',     icon: '⚙️' },
-  { name: 'Кладбище, могила',                icon: '🪦' },
-  { name: 'Святое место, часовня, крест',    icon: '⛪' },
-  { name: 'Курган, городище',                icon: '🗿' },
-  { name: 'Другое',                          icon: '📍' },
-];
+// Значения из config.js поверх значений по умолчанию
+const USER_CONFIG = window.APP_CONFIG || {};
+const CFG = {};
+Object.keys(DEFAULT_CONFIG).forEach(k => {
+  const d = DEFAULT_CONFIG[k], u = USER_CONFIG[k];
+  CFG[k] = u === undefined ? d : (d && typeof d === 'object' && !Array.isArray(d) ? Object.assign({}, d, u) : u);
+});
+const { YANDEX_KEY, DATA_URL, FORM_URLS, FORM_ENTRY, FORM_ENTRY_AREA, FORM_ENTRY_LINE, FORM_FIELDS,
+        AREA_COLOR, LINE_COLOR, DEFAULT_VIEW, TOP_AUTHORS, PIN_SCALE, PIN_SHAPE, PIN_STROKE, TYPES } = CFG;
 
 /* ================== ТЕКСТЫ САЙТА ==================
    Чтобы поправить перевод, меняйте строки справа от двоеточий.
@@ -353,7 +312,7 @@ const I18N = {
     loadError: 'Не удалось загрузить данные',
     loadErrorLong: 'Не удалось загрузить карту или топонимы. Обновите страницу или зайдите позже.',
     notConfigured: 'Страница не настроена',
-    notConfiguredLong: 'В файле index.html нужно заменить YANDEX_KEY на ключ Яндекс Карт и DATA_URL на адрес веб-приложения Apps Script.',
+    notConfiguredLong: 'В файле config.js нужно указать YANDEX_KEY (ключ Яндекс Карт) и DATA_URL (адрес веб-приложения Apps Script). Проверьте, что config.js лежит рядом с index.html.',
     mapLabel: 'Карта топонимов',
     hint: 'Нажмите правой кнопкой мыши на карту, чтобы скопировать координаты места',
     hintTouch: 'Нажмите на карту, чтобы скопировать координаты места',
@@ -400,7 +359,7 @@ const I18N = {
     loadError: 'Данньӑйсене тиевлеймерӗмӗр',
     loadErrorLong: 'Карта е топонимсем тиевленмерӗ. Страницӑна ҫӗнӗрен уҫӑр.',
     notConfigured: 'Страница хатӗрлемен',
-    notConfiguredLong: 'index.html файлра YANDEX_KEY тата DATA_URL ҫине хӑвӑрӑн ключпа адреса лартмалла.',
+    notConfiguredLong: 'config.js файлра YANDEX_KEY тата DATA_URL ҫырса хумалла. config.js index.html ҫумӗнче выртмалла.',
     mapLabel: 'Топонимсен картти',
     hint: 'Вырӑн координатисене илме картӑна сылтӑм кнопкӑпа пусӑр',
     hintTouch: 'Вырӑн координатисене илме картӑна пусӑр',
@@ -434,6 +393,17 @@ const I18N = {
     },
   },
 };
+
+// Свои переводы и правки текстов из config.js (I18N_CUSTOM) накладываются поверх встроенных
+(function mergeI18n(custom) {
+  Object.keys(custom || {}).forEach(code => {
+    const dst = I18N[code] = I18N[code] || {};
+    const src = custom[code] || {};
+    Object.keys(src).forEach(k => {
+      dst[k] = (k === 'types' && src[k] && typeof src[k] === 'object') ? Object.assign({}, dst[k], src[k]) : src[k];
+    });
+  });
+})(CFG.I18N_CUSTOM);
 
 /* ================== КОД ================== */
 
@@ -1148,7 +1118,7 @@ function setAll(on) {
 /* ----- Загрузка ----- */
 
 async function load() {
-  if (YANDEX_KEY.startsWith('ВСТАВЬТЕ') || DATA_URL.startsWith('ВСТАВЬТЕ')) {
+  if (!YANDEX_KEY || !DATA_URL || YANDEX_KEY.startsWith('ВСТАВЬТЕ') || DATA_URL.startsWith('ВСТАВЬТЕ')) {
     setCount('notConfigured');
     showStatus('notConfiguredLong');
     rebuildLegend();
