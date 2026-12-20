@@ -172,13 +172,71 @@
   .top-num { color: var(--muted); font-variant-numeric: tabular-nums; }
   #topBtn::after { content: ' \25BE'; }
   #topBtn[aria-expanded="true"]::after { content: ' \25B4'; }
+  .rules-link { margin: 0 20px 10px; }
+  .rules-link button {
+    font: inherit; font-size: 13px; color: var(--accent); background: none; border: 0;
+    padding: 2px 0; cursor: pointer; text-decoration: underline;
+  }
+  /* Окно с правилами */
+  .rules {
+    position: fixed; inset: 0; z-index: 100000;
+    display: grid; place-items: center; padding: 16px;
+    background: rgba(12, 22, 17, .74);
+  }
+  .rules[hidden] { display: none; }
+  .rules-box {
+    width: min(780px, 100%);
+    max-height: calc(100vh - 32px);
+    max-height: calc(100dvh - 32px);      /* на телефонах с «прыгающей» адресной строкой */
+    display: flex; flex-direction: column;
+    background: var(--panel); color: var(--ink);
+    border-radius: 14px; box-shadow: 0 18px 60px rgba(0,0,0,.45);
+  }
+  .rules-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 24px 32px 6px; }
+  .rules-top .lang { flex: none; align-self: flex-start; order: 0; }
+  .rules-box h2 {
+    margin: 0; padding: 0;
+    font: 600 28px/1.15 "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  }
+  .rules-body { min-height: 0; overflow-y: auto; padding: 8px 32px 18px; font-size: 16px; line-height: 1.55; }
+  .rules-body:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .rules-body p { margin: 0 0 14px; color: var(--muted); }
+  .rules-body h3 { margin: 22px 0 10px; font-size: 17px; }
+  .rules-body ol { margin: 0; padding: 0; list-style: none; counter-reset: rule; }
+  .rules-body ol.cont { counter-reset: none; }
+  .rules-body li { counter-increment: rule; position: relative; padding: 0 0 14px 40px; }
+  .rules-body li::before {
+    content: counter(rule); position: absolute; left: 0; top: 1px;
+    width: 28px; height: 28px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: var(--accent); color: #fff; font-size: 14px; font-weight: 600;
+  }
+  @media (prefers-color-scheme: dark) { .rules-body li::before { color: #10201a; } }
+  .rules-body li b { display: block; margin-bottom: 2px; }
+  .rules-foot { padding: 16px 32px 22px; border-top: 1px solid var(--line); }
+  .rules-foot button {
+    width: 100%; font: inherit; font-size: 17px; font-weight: 600;
+    padding: 14px 18px; border: 0; border-radius: 10px; cursor: pointer;
+    background: var(--accent); color: #fff;
+  }
+  @media (prefers-color-scheme: dark) { .rules-foot button { color: #10201a; } }
+  .rules-foot button:hover { filter: brightness(1.08); }
+  .rules-foot button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  @media (max-width: 760px) {
+    .rules { padding: 8px; }
+    .rules-box { max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }
+    .rules-top { padding: 16px 18px 4px; }
+    .rules-box h2 { font-size: 21px; }
+    .rules-body { padding: 8px 18px 14px; font-size: 15px; }
+    .rules-foot { padding: 12px 18px 16px; }
+  }
   .opt { display: flex; align-items: center; gap: 10px; margin: 0 20px 8px; cursor: pointer; font-size: 14px; }
   .opt input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
 
   @media (max-width: 760px) {
     body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
     aside { border-right: 0; border-bottom: 1px solid var(--line); max-height: 46vh; }
-    aside.collapsed #types, aside.collapsed .tools, aside.collapsed .opt, aside.collapsed .hint, aside.collapsed .top { display: none; }
+    aside.collapsed #types, aside.collapsed .tools, aside.collapsed .opt, aside.collapsed .hint, aside.collapsed .top, aside.collapsed .rules-link { display: none; }
     header {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
@@ -225,6 +283,7 @@
     <button type="button" id="topBtn" class="draw-btn" aria-expanded="false"></button>
     <ol id="topList" class="top-list" hidden></ol>
   </div>
+  <div class="rules-link"><button type="button" id="rulesOpen"></button></div>
   <div class="tools">
     <button type="button" id="all"></button>
     <button type="button" id="none"></button>
@@ -234,6 +293,20 @@
 
 <div id="map" role="application"></div>
 <div id="status" hidden></div>
+
+<div id="rules" class="rules" role="dialog" aria-modal="true" aria-labelledby="rulesTitle" hidden>
+  <div class="rules-box">
+    <div class="rules-top">
+      <h2 id="rulesTitle"></h2>
+      <div class="lang" id="rulesLang" role="group" aria-label="Язык / Чӗлхе">
+        <button type="button" data-lang="ru">Русский</button>
+        <button type="button" data-lang="cv">Чӑвашла</button>
+      </div>
+    </div>
+    <div class="rules-body" id="rulesBody" tabindex="0"></div>
+    <div class="rules-foot"><button type="button" id="rulesAgree"></button></div>
+  </div>
+</div>
 
 <script src="config.js"></script>
 <script>
@@ -254,6 +327,8 @@ const DEFAULT_CONFIG = {
   LINE_COLOR: '#2b6c8f',
   DEFAULT_VIEW: { center: [55.75, 37.62], zoom: 5 },
   TOP_AUTHORS: 10,
+  RULES_VERSION: 1,          // поменяйте число, и окно с правилами снова покажется всем, даже согласившимся раньше
+  RULES_REMEMBER: true,      // true: окно показывается один раз и запоминается; false: при каждом открытии сайта
   PIN_SCALE: { zoomFull: 12, zoomMin: 6, minScale: 0.5 },
   PIN_SHAPE: 'diamond',
   PIN_STROKE: '#2c6a4f',
@@ -292,7 +367,8 @@ Object.keys(DEFAULT_CONFIG).forEach(k => {
   CFG[k] = u === undefined ? d : (d && typeof d === 'object' && !Array.isArray(d) ? Object.assign({}, d, u) : u);
 });
 const { YANDEX_KEY, DATA_URL, FORM_URLS, FORM_ENTRY, FORM_ENTRY_AREA, FORM_ENTRY_LINE, FORM_FIELDS,
-        AREA_COLOR, LINE_COLOR, DEFAULT_VIEW, TOP_AUTHORS, PIN_SCALE, PIN_SHAPE, PIN_STROKE, TYPES } = CFG;
+        AREA_COLOR, LINE_COLOR, DEFAULT_VIEW, TOP_AUTHORS, RULES_VERSION, RULES_REMEMBER,
+        PIN_SCALE, PIN_SHAPE, PIN_STROKE, TYPES } = CFG;
 
 /* ================== ТЕКСТЫ САЙТА ==================
    Чтобы поправить перевод, меняйте строки справа от двоеточий.
@@ -322,14 +398,45 @@ const I18N = {
     copyFailed: 'Не удалось скопировать автоматически. Выделите координаты и скопируйте вручную.',
     copyBtn: 'Копировать',
     suggestHere: 'Предложить топоним здесь',
-    author: 'Информатор: {name}',
+    author: 'Автор: {name}',
+    rulesOpen: 'Правила добавления топонимов',
+    rulesAgree: 'Я согласен(на) с правилами',
+    rules: {
+      title: 'Правила добавления топонимов',
+      intro: 'Эта карта собирает живую память о местах. Чтобы ей можно было доверять, просим соблюдать несколько правил. Прочитайте их, пожалуйста, до конца.',
+      items: [
+        { h: 'Пишите название так, как его говорят в деревне.',
+          t: 'Названия нужно добавлять в оригинальном звучании, как их произносят местные жители. Не переводите их на литературный язык и не «исправляйте».' },
+        { h: 'Добавляйте только то, что знают живые носители.',
+          t: 'Можно добавлять только топонимы, полученные от людей, которые прожили в этой деревне. Топонимы со старых карт и из справочников, о которых не знают нынешние жители деревни, добавлять запрещено: на старых картах названия могли быть проставлены не в том месте, а проверить это сейчас уже невозможно.' },
+        { h: 'Ничего не выдумывайте.',
+          t: 'Запрещено придумывать места и топонимы, которых не было.' },
+        { h: 'Можно добавлять места, которые были очень приметны в вашей жизни.',
+          t: 'К ним желательно добавить описание. Например, топоним «Колонкӑ» и рассказ о том, как всё детство бегали к этой колонке пить воду.' },
+        { h: 'Можно добавлять то, чего уже нет.',
+          t: 'Топонимы объектов, которых больше нет (снесённых домов, высохших родников, заросших дорог), тоже ценны. В таких случаях описание не помешает: что это было и когда исчезло.' },
+      ],
+      moreTitle: 'Ещё несколько просьб',
+      more: [
+        { h: 'Ставьте метку точно.',
+          t: 'Отмечайте место там, где оно было или есть. Если точное место вспомнить не получается, честно напишите об этом в описании, например «где-то в этих местах».' },
+        { h: 'Укажите деревню и источник.',
+          t: 'В описании напишите, к какой деревне или району относится топоним. Если помните, от кого и когда вы это слышали, тоже добавьте (например, «рассказывала бабушка, жившая здесь до 1970-х»).' },
+        { h: 'Не дублируйте записи.',
+          t: 'Перед добавлением посмотрите на карте, нет ли уже такого места. Если есть, дополните его кнопкой «Исправить». Другие варианты названия напишите в описании.' },
+        { h: 'Уважайте людей.',
+          t: 'Не пишите телефоны и адреса, не указывайте, где сейчас живут конкретные люди, и не размещайте рекламу, ссылки, оскорбления и политические высказывания. Такие записи удаляются.' },
+        { h: 'Все записи проверяют модераторы.',
+          t: 'Они могут попросить уточнить запись или отклонить её. Отправляя топоним, вы разрешаете показывать его на этой карте. Ник можно указать, чтобы объект был подписан, а выдавать себя за другого человека нельзя.' },
+      ],
+    },
     delBtn: 'Удалить',
     delConfirm: 'Удалить топоним «{name}»?',
     delSending: 'Отправляем запрос…',
     delDone: 'Топоним удалён',
     delRequested: 'Запрос на удаление отправлен модераторам. Топоним исчезнет с карты после их одобрения.',
     delError: 'Не удалось отправить запрос. Попробуйте позже.',
-    topBtn: '🏆 Топ информаторов',
+    topBtn: '🏆 Топ авторов',
     editBtn: 'Исправить',
     drawBtn: 'Нарисовать область',
     lineBtn: 'Нарисовать линию',
@@ -363,7 +470,7 @@ const I18N = {
     mapLabel: 'Топонимсен картти',
     hint: 'Вырӑн координатисене илме картӑна сылтӑм кнопкӑпа пусӑр',
     hintTouch: 'Вырӑн координатисене илме картӑна пусӑр',
-    author: 'Информаторӗ: {name}',
+    author: 'Авторӗ: {name}',
     pickToggle: 'Координатӑсем сылтӑм кнопкӑпа',
     pickToggleTouch: 'Координатӑсем картӑна пусса',
     copied: '✓ Копире илнӗ',
@@ -474,6 +581,7 @@ function applyTexts() {
   document.getElementById('pickToggle').checked = pickEnabled;
   updateDrawUI();
   renderTop();
+  renderRules();
   addEl.textContent = t('add');
 
   const url = formLinkFor({}).url;
@@ -482,7 +590,7 @@ function applyTexts() {
   countEl.textContent = countState.key === 'count' ? t('count', { n: countState.n }) : t(countState.key);
   if (statusKey) statusEl.textContent = t(statusKey);
 
-  document.querySelectorAll('#lang button').forEach(b =>
+  document.querySelectorAll('.lang button').forEach(b =>
     b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
 }
 
@@ -651,7 +759,7 @@ function copyText(text) {
 }
 
 // Ссылка на форму с уже подставленными координатами (если указан номер поля)
-// Ключ информатора: случайное число, которое создаётся один раз и хранится только в браузере человека.
+// Ключ автора: случайное число, которое создаётся один раз и хранится только в браузере человека.
 // По нему скрипт понимает, что исправление прислал тот же человек, который создавал топоним.
 function authorKey() {
   try {
@@ -960,7 +1068,7 @@ function hideShapes() {
 /* ----- Удаление топонима ----- */
 
 const toponymById = new Map();   // id -> { p, pin }
-let allPoints = [];              // все показанные топонимы (для счётчиков и топа информаторов)
+let allPoints = [];              // все показанные топонимы (для счётчиков и топа авторов)
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -995,9 +1103,9 @@ async function fetchFresh() {
   return res.json();
 }
 
-// Информатор удаляет сразу, не информатор отправляет запрос модераторам.
+// Автор удаляет сразу, не автор отправляет запрос модераторам.
 // Ответ сервера из браузера прочитать нельзя, поэтому после запроса смотрим на свежие данные:
-// если топоним пропал, значит, удалил информатор.
+// если топоним пропал, значит, удалил автор.
 async function requestDelete(id) {
   const rec = toponymById.get(id);
   if (!rec) return;
@@ -1036,12 +1144,84 @@ document.addEventListener('click', e => {
   if (b) requestDelete(b.dataset.del);
 });
 
-/* ----- Топ информаторов ----- */
+/* ----- Окно с правилами ----- */
+
+const rulesEl = document.getElementById('rules');
+const RULES_KEY = 'rulesAccepted';
+let lastFocus = null;
+
+function currentRules() { return (I18N[lang] && I18N[lang].rules) || I18N.ru.rules; }
+
+function renderRules() {
+  const r = currentRules();
+  document.getElementById('rulesTitle').textContent = r.title;
+  document.getElementById('rulesAgree').textContent = t('rulesAgree');
+  document.getElementById('rulesOpen').textContent = t('rulesOpen');
+  const body = document.getElementById('rulesBody');
+  body.replaceChildren();
+
+  const intro = document.createElement('p'); intro.textContent = r.intro; body.append(intro);
+
+  const list = (items, cont) => {
+    const ol = document.createElement('ol');
+    if (cont) ol.className = 'cont';
+    items.forEach(it => {
+      const li = document.createElement('li');
+      const b = document.createElement('b'); b.textContent = it.h;
+      li.append(b, document.createTextNode(it.t));
+      ol.append(li);
+    });
+    return ol;
+  };
+  body.append(list(r.items, false));
+  if (r.more && r.more.length) {
+    const h = document.createElement('h3'); h.textContent = r.moreTitle; body.append(h);
+    // нумерация продолжается: следующее число после основных правил
+    const ol = list(r.more, true);
+    ol.style.counterReset = 'rule ' + r.items.length;
+    body.append(ol);
+  }
+}
+
+function rulesAccepted() {
+  if (!RULES_REMEMBER) return false;
+  try { return localStorage.getItem(RULES_KEY) === String(RULES_VERSION); } catch (e) { return false; }
+}
+
+function openRules() {
+  lastFocus = document.activeElement;
+  renderRules();
+  rulesEl.hidden = false;
+  document.getElementById('rulesBody').scrollTop = 0;
+  document.getElementById('rulesAgree').focus();
+}
+
+function closeRules() {
+  rulesEl.hidden = true;
+  if (lastFocus && lastFocus.focus) lastFocus.focus();
+}
+
+document.getElementById('rulesAgree').addEventListener('click', () => {
+  if (RULES_REMEMBER) { try { localStorage.setItem(RULES_KEY, String(RULES_VERSION)); } catch (e) {} }
+  closeRules();
+});
+document.getElementById('rulesOpen').addEventListener('click', openRules);
+
+// Окно закрывается только кнопкой согласия; Tab ходит по кругу между текстом и кнопкой
+rulesEl.addEventListener('keydown', e => {
+  if (e.key !== 'Tab') return;
+  const stops = [...rulesEl.querySelectorAll('#rulesLang button, #rulesBody, #rulesAgree')];
+  const i = stops.indexOf(document.activeElement);
+  if (e.shiftKey && i <= 0) { e.preventDefault(); stops[stops.length - 1].focus(); }
+  else if (!e.shiftKey && i === stops.length - 1) { e.preventDefault(); stops[0].focus(); }
+});
+
+/* ----- Топ авторов ----- */
 
 let topData = [];   // [{ name, n }, ...] от большего числа топонимов к меньшему
 
 // Каждый топоним считается один раз (метка вместе с областью или линией это один топоним).
-// «Иван» и «иван » считаются одним информатором.
+// «Иван» и «иван » считаются одним автором.
 function computeTop(points) {
   const byKey = new Map();
   points.forEach(p => {
@@ -1228,10 +1408,10 @@ document.getElementById('drawClear').addEventListener('click', () => { verts = [
 document.getElementById('drawDone').addEventListener('click', finishDraw);
 document.getElementById('all').addEventListener('click', () => setAll(true));
 document.getElementById('none').addEventListener('click', () => setAll(false));
-document.getElementById('lang').addEventListener('click', e => {
+['lang', 'rulesLang'].forEach(id => document.getElementById(id).addEventListener('click', e => {
   const b = e.target.closest('button[data-lang]');
   if (b) setLang(b.dataset.lang);
-});
+}));
 
 // На телефоне панель сворачивается по нажатию на заголовок (кроме переключателя языка)
 const side = document.getElementById('side');
@@ -1246,6 +1426,7 @@ document.getElementById('head').addEventListener('click', e => {
 
 setCount('loading');
 load();
+if (!rulesAccepted()) openRules();
 </script>
 </body>
 </html>
