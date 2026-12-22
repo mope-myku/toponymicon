@@ -1201,8 +1201,27 @@ function closeRules() {
   if (lastFocus && lastFocus.focus) lastFocus.focus();
 }
 
+// Сообщаем таблице, что этот браузер согласился с правилами (чтобы у заявки было видно согласие).
+// Ответ не нужен, поэтому отправка тихая: если она не удалась, на работу сайта это не влияет.
+function reportAgreement(at) {
+  if (!DATA_URL) return;
+  try {
+    fetch(DATA_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'agree', key: authorKey(), version: String(RULES_VERSION), lang, at }),
+    }).catch(() => {});
+    localStorage.setItem('rulesReported', String(RULES_VERSION));
+  } catch (e) { /* не страшно */ }
+}
+
 document.getElementById('rulesAgree').addEventListener('click', () => {
-  if (RULES_REMEMBER) { try { localStorage.setItem(RULES_KEY, String(RULES_VERSION)); } catch (e) {} }
+  const at = new Date().toISOString();
+  if (RULES_REMEMBER) {
+    try { localStorage.setItem(RULES_KEY, String(RULES_VERSION)); localStorage.setItem('rulesAcceptedAt', at); } catch (e) {}
+  }
+  reportAgreement(at);
   closeRules();
 });
 document.getElementById('rulesOpen').addEventListener('click', openRules);
@@ -1426,7 +1445,14 @@ document.getElementById('head').addEventListener('click', e => {
 
 setCount('loading');
 load();
-if (!rulesAccepted()) openRules();
+if (!rulesAccepted()) {
+  openRules();
+} else {
+  // Согласился раньше, когда таблица ещё ничего не записывала: один раз сообщаем об этом сейчас
+  let reported = null, at = null;
+  try { reported = localStorage.getItem('rulesReported'); at = localStorage.getItem('rulesAcceptedAt'); } catch (e) {}
+  if (reported !== String(RULES_VERSION)) reportAgreement(at || new Date().toISOString());
+}
 </script>
 </body>
 </html>
