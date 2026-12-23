@@ -132,6 +132,27 @@
   .b-type { margin: 0 0 2px; font-size: 13px; color: #5b6b64; }
   .b-name { margin: 0 0 6px; font: 600 18px/1.2 "Iowan Old Style", Georgia, serif; color: #1c2823; }
   .b-author { margin: 8px 0 0; font-size: 13px; font-style: italic; color: #5b6b64; }
+  .b-notes { margin-top: 12px; padding-top: 8px; border-top: 1px solid #cdd7d1; }
+  .b-notes-h { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: #5b6b64; }
+  .b-note { margin: 0 0 10px; color: #1c2823; font: 14px/1.45 system-ui, sans-serif; }
+  .b-note .b-author { display: block; margin-top: 2px; }
+  /* Окно «Добавить описание» */
+  .note-box { width: min(560px, 100%); }
+  .note-box .rules-body { font-size: 15px; }
+  .note-box label { display: block; margin: 12px 0 4px; font-weight: 600; font-size: 14px; }
+  .note-box textarea, .note-box input {
+    width: 100%; font: inherit; color: var(--ink); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px;
+  }
+  .note-box textarea { resize: vertical; min-height: 120px; }
+  .note-box textarea:focus-visible, .note-box input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .note-count { text-align: right; font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .note-msg { margin: 10px 0 0; color: #a8323a; font-size: 14px; }
+  .note-msg[hidden] { display: none; }
+  .note-foot { display: flex; gap: 10px; }
+  .note-foot button { flex: 1; width: auto; font-size: 16px; padding: 12px 14px; }
+  .rules-foot .secondary { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+  .rules-foot .secondary:hover { border-color: var(--accent); filter: none; }
   .b-desc { margin: 0; color: #1c2823; font: 14px/1.45 system-ui, sans-serif; }
   .b-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
   .b-link, .b-btn {
@@ -308,6 +329,25 @@
   </div>
 </div>
 
+<div id="noteDlg" class="rules" role="dialog" aria-modal="true" aria-labelledby="noteTitle" hidden>
+  <div class="rules-box note-box">
+    <div class="rules-top"><h2 id="noteTitle"></h2></div>
+    <div class="rules-body">
+      <p id="noteIntro"></p>
+      <label for="noteText" id="noteTextLabel"></label>
+      <textarea id="noteText" rows="6" maxlength="1000"></textarea>
+      <div class="note-count" id="noteCount"></div>
+      <label for="noteNick" id="noteNickLabel"></label>
+      <input id="noteNick" type="text" maxlength="40" autocomplete="nickname">
+      <p id="noteMsg" class="note-msg" role="alert" hidden></p>
+    </div>
+    <div class="rules-foot note-foot">
+      <button type="button" id="noteSend"></button>
+      <button type="button" id="noteCancel" class="secondary"></button>
+    </div>
+  </div>
+</div>
+
 <script src="config.js"></script>
 <script>
 /* ================== НАСТРОЙКИ ==================
@@ -430,6 +470,19 @@ const I18N = {
           t: 'Они могут попросить уточнить запись или отклонить её. Отправляя топоним, вы разрешаете показывать его на этой карте. Ник можно указать, чтобы объект был подписан, а выдавать себя за другого человека нельзя.' },
       ],
     },
+    noteBtn: 'Добавить описание',
+    noteTitle: 'Добавить описание к «{name}»',
+    noteIntro: 'Расскажите, что вы знаете об этом месте: как его ещё называли, что здесь было, что вы помните. Ваше описание появится в окне топонима под описанием первого информатора, а подписано будет вашим ником.',
+    noteTextLabel: 'Ваше описание',
+    noteNickLabel: 'Ваш ник (по желанию)',
+    noteSend: 'Отправить',
+    noteCancel: 'Отмена',
+    noteTooShort: 'Напишите хотя бы несколько слов.',
+    noteSending: 'Отправляем описание…',
+    noteDone: 'Описание добавлено',
+    noteRequested: 'Описание отправлено модераторам. Оно появится в окне топонима после проверки.',
+    noteError: 'Не удалось отправить описание. Попробуйте позже.',
+    notesHeading: 'Дополнения других информаторов',
     delBtn: 'Удалить',
     delConfirm: 'Удалить топоним «{name}»?',
     delSending: 'Отправляем запрос…',
@@ -650,7 +703,17 @@ function balloonBody(p) {
   return '<p class="b-type">' + esc(typeLabel(p.type)) + '</p>' +
     (p.description ? '<p class="b-desc">' + esc(p.description).replace(/\n/g, '<br>') + '</p>' : '') +
     (p.author ? '<p class="b-author">' + esc(t('author', { name: p.author })) + '</p>' : '') +
+    notesHtml(p) +
     actionsHtml(p);
+}
+
+// Описания других информаторов: каждое с подписью, по порядку появления
+function notesHtml(p) {
+  if (!p.notes || !p.notes.length) return '';
+  return '<div class="b-notes"><p class="b-notes-h">' + esc(t('notesHeading')) + '</p>' +
+    p.notes.map(n => '<p class="b-note">' + esc(n.text).replace(/\n/g, '<br>') +
+      (n.author ? '<span class="b-author">' + esc(t('author', { name: n.author })) + '</span>' : '') + '</p>').join('') +
+    '</div>';
 }
 
 // Кнопки в окне топонима: «Исправить» (ссылка на форму) и «Удалить»
@@ -658,6 +721,7 @@ function actionsHtml(p) {
   const edit = editLink(p);
   const html =
     (edit ? '<a class="b-link" href="' + esc(edit) + '" target="_blank" rel="noopener">' + esc(t('editBtn')) + '</a>' : '') +
+    (p.id ? '<button type="button" class="b-btn" data-note="' + esc(p.id) + '">' + esc(t('noteBtn')) + '</button>' : '') +
     (p.id ? '<button type="button" class="b-btn b-del" data-del="' + esc(p.id) + '">' + esc(t('delBtn')) + '</button>' : '');
   return html ? '<p class="b-actions">' + html + '</p>' : '';
 }
@@ -1261,6 +1325,106 @@ document.getElementById('rulesOpen').addEventListener('click', openRules);
 rulesEl.addEventListener('keydown', e => {
   if (e.key !== 'Tab') return;
   const stops = [...rulesEl.querySelectorAll('#rulesLang button, #rulesBody, #rulesAgree')];
+  const i = stops.indexOf(document.activeElement);
+  if (e.shiftKey && i <= 0) { e.preventDefault(); stops[stops.length - 1].focus(); }
+  else if (!e.shiftKey && i === stops.length - 1) { e.preventDefault(); stops[0].focus(); }
+});
+
+/* ----- Описание от другого информатора ----- */
+
+const noteDlg = document.getElementById('noteDlg');
+let noteTarget = null;     // id топонима, к которому пишут описание
+let noteReturn = null;
+
+function noteMessage(text) {
+  const m = document.getElementById('noteMsg');
+  m.textContent = text || '';
+  m.hidden = !text;
+}
+
+function updateNoteCount() {
+  const n = Array.from(document.getElementById('noteText').value).length;
+  document.getElementById('noteCount').textContent = n + ' / 1000';
+}
+
+function openNote(id) {
+  const rec = toponymById.get(id);
+  if (!rec) return;
+  noteTarget = id;
+  noteReturn = document.activeElement;
+  document.getElementById('noteTitle').textContent = t('noteTitle', { name: rec.p.name });
+  document.getElementById('noteIntro').textContent = t('noteIntro');
+  document.getElementById('noteTextLabel').textContent = t('noteTextLabel');
+  document.getElementById('noteNickLabel').textContent = t('noteNickLabel');
+  document.getElementById('noteSend').textContent = t('noteSend');
+  document.getElementById('noteCancel').textContent = t('noteCancel');
+  document.getElementById('noteText').value = '';
+  try { document.getElementById('noteNick').value = localStorage.getItem('noteNick') || ''; } catch (e) {}
+  noteMessage('');
+  updateNoteCount();
+  noteDlg.hidden = false;
+  document.getElementById('noteText').focus();
+}
+
+function closeNote() {
+  noteDlg.hidden = true;
+  noteTarget = null;
+  if (noteReturn && noteReturn.focus) noteReturn.focus();
+}
+
+async function sendNote() {
+  const id = noteTarget;
+  const rec = toponymById.get(id);
+  const text = document.getElementById('noteText').value.trim();
+  const nick = document.getElementById('noteNick').value.trim();
+  if (!rec) { closeNote(); return; }
+  if (Array.from(text).length < 3) { noteMessage(t('noteTooShort')); document.getElementById('noteText').focus(); return; }
+  try { localStorage.setItem('noteNick', nick); } catch (e) {}
+  const before = (rec.p.notes || []).length;
+  closeNote();
+  showStatus('noteSending');
+  try {
+    await fetch(DATA_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'note', id, text, nick, key: authorKey() }),
+    });
+  } catch (e) {
+    showStatus('noteError');
+    setTimeout(hideStatus, 6000);
+    return;
+  }
+  // Ответ сервера прочитать нельзя: смотрим на свежие данные. Если описание сразу появилось
+  // (дополнил сам владелец топонима), показываем его, иначе оно ждёт модератора.
+  for (let i = 0; i < 4; i++) {
+    await sleep(1500);
+    try {
+      const fresh = (await fetchFresh()).find(x => x.id === id);
+      if (fresh && (fresh.notes || []).length > before) {
+        rec.p.notes = fresh.notes;
+        placemarks.forEach(({ pm, p }) => { if (p === rec.p) pm.properties.set('balloonContentBody', balloonBody(p)); });
+        showStatus('noteDone');
+        setTimeout(hideStatus, 4000);
+        return;
+      }
+    } catch (e) { /* пробуем ещё раз */ }
+  }
+  showStatus('noteRequested');
+  setTimeout(hideStatus, 9000);
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-note]');
+  if (b) openNote(b.dataset.note);
+});
+document.getElementById('noteSend').addEventListener('click', sendNote);
+document.getElementById('noteCancel').addEventListener('click', closeNote);
+document.getElementById('noteText').addEventListener('input', updateNoteCount);
+noteDlg.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeNote(); return; }
+  if (e.key !== 'Tab') return;
+  const stops = [...noteDlg.querySelectorAll('textarea, input, button')];
   const i = stops.indexOf(document.activeElement);
   if (e.shiftKey && i <= 0) { e.preventDefault(); stops[stops.length - 1].focus(); }
   else if (!e.shiftKey && i === stops.length - 1) { e.preventDefault(); stops[0].focus(); }
