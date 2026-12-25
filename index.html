@@ -418,7 +418,7 @@ const { YANDEX_KEY, DATA_URL, FORM_URLS, FORM_ENTRY, FORM_ENTRY_AREA, FORM_ENTRY
 const I18N = {
   ru: {
     htmlLang: 'ru',
-    title: 'Живая карта топонимов',
+    title: 'Карта топонимов',
     loading: 'Загрузка…',
     showAll: 'Показать все',
     hideAll: 'Скрыть все',
@@ -509,7 +509,7 @@ const I18N = {
   },
   cv: {
     htmlLang: 'cv',
-    title: 'Топонимсен чӗрӗ картти',
+    title: 'Топонимсен картти',
     loading: 'Кӗтӗр…',
     showAll: 'Пурне те кӑтарт',
     hideAll: 'Пурне те пытар',
@@ -685,6 +685,7 @@ function setLang(next) {
   applyTexts();
   rebuildLegend();
   placemarks.forEach(({ pm, p }) => pm.properties.set('balloonContentBody', balloonBody(p)));
+  refreshOpenBalloon();
 }
 
 function setCount(key, n) { countState = { key, n: n || 0 }; applyTexts(); }
@@ -824,6 +825,7 @@ function makePlacemark(p, hasShape) {
     // На сенсорных экранах всплывающая подсказка перехватывает первое нажатие,
     // и окно с описанием открывается только со второго раза
     hasHint: !IS_TOUCH,
+    openBalloonOnClick: false,   // окно открываем сами (см. openToponymBalloon), чтобы оно не закрывало объект
   });
   placemarks.push({ pm, p });
   pinObjects.push(pm);
@@ -918,6 +920,7 @@ function editLink(p) {
 
 function showPick(coords) {
   hideShapes();
+  openInfo = null;
   const text = coords[0].toFixed(6) + ', ' + coords[1].toFixed(6);
   copyText(text).then(ok => {
     const form = formLinkFor({ coords: text });
@@ -1083,6 +1086,7 @@ function makeLine(p, path) {
     strokeColor: LINE_COLOR,
     strokeWidth: 4,
     hasHint: !IS_TOUCH,
+    openBalloonOnClick: false,   // окно открываем сами (см. openToponymBalloon), чтобы оно не закрывало объект
   });
   if (!IS_TOUCH) {
     line.events.add('contextmenu', e => {
@@ -1105,6 +1109,7 @@ function makeArea(p, ring) {
     strokeColor: AREA_COLOR,
     strokeWidth: 2,
     hasHint: !IS_TOUCH,
+    openBalloonOnClick: false,   // окно открываем сами (см. openToponymBalloon), чтобы оно не закрывало объект
   });
   // На компьютере правый клик внутри области тоже даёт координаты
   if (!IS_TOUCH) {
@@ -1137,6 +1142,52 @@ function applyPinScale(force) {
   // Область нажатия уменьшаем вместе с картинкой, но не меньше 12 пикселей, чтобы в неё можно было попасть пальцем
   const radius = Math.max(12, Math.round(20 * k));
   pinObjects.forEach(pm => pm.options.set('iconShape', { type: 'Circle', coordinates: [0, 0], radius }));
+}
+
+/* ----- Окно топонима открывается над объектом, а не на нём ----- */
+
+let openInfo = null;   // { p, pin, anchor } окно топонима, которое сейчас открыто
+
+// Точка, над которой открываем окно: самая верхняя точка значка, области или линии.
+// Окно у Яндекса вырастает вверх от этой точки, поэтому объект остаётся открытым.
+function balloonAnchor(p, pin) {
+  const zoom = map.getZoom();
+  const scale = pinScaleFor(zoom);
+  let top = [p.lat, p.lon];
+  let topIsPin = true;
+  [cleanPath(p.area, 3), cleanPath(p.line, 2)].forEach(path => {
+    (path || []).forEach(v => { if (v[0] > top[0]) { top = v; topIsPin = false; } });
+  });
+  // сколько пикселей отступить вверх: половина значка (если сверху он) плюс небольшой зазор
+  const gapPx = (topIsPin ? 20 * scale : 0) + 10;
+  const metersPerPx = 156543.03392 * Math.cos(top[0] * Math.PI / 180) / Math.pow(2, zoom);
+  return [top[0] + gapPx * metersPerPx / 111320, top[1]];
+}
+
+function openToponymBalloon(p, pin) {
+  const anchor = balloonAnchor(p, pin);
+  openInfo = { p, pin, anchor };
+  map.balloon.open(anchor, {
+    contentHeader: '<p class="b-name">' + esc(p.name) + '</p>',
+    contentBody: balloonBody(p),
+  });
+}
+
+// Если окно открыто, перерисовываем его (смена языка, новое описание)
+function refreshOpenBalloon() {
+  if (!map || !openInfo || !map.balloon.isOpen()) return;
+  const { p, anchor } = openInfo;
+  map.balloon.open(anchor, {
+    contentHeader: '<p class="b-name">' + esc(p.name) + '</p>',
+    contentBody: balloonBody(p),
+  });
+}
+
+function onToponymClick(p, pin) {
+  if (drawing) return;
+  if (openInfo && openInfo.p === p && map.balloon.isOpen()) { map.balloon.close(); return; }   // второе нажатие закрывает
+  showShapes(pin);
+  openToponymBalloon(p, pin);
 }
 
 /* ----- Области и линии раскрываются по нажатию на значок ----- */
@@ -1404,6 +1455,7 @@ async function sendNote() {
       if (fresh && (fresh.notes || []).length > before) {
         rec.p.notes = fresh.notes;
         placemarks.forEach(({ pm, p }) => { if (p === rec.p) pm.properties.set('balloonContentBody', balloonBody(p)); });
+        refreshOpenBalloon();
         showStatus('noteDone');
         setTimeout(hideStatus, 4000);
         return;
@@ -1543,7 +1595,10 @@ async function load() {
       map.balloon.events.add('close', () => {
         if (areaShown && !drawing) { areaShown = false; verts = []; renderDraw(); }
         // Окно закрыли: убираем область. Если тут же открылось другое окно (нажали на соседний значок), оставляем.
-        setTimeout(() => { if (activePin && !map.balloon.isOpen()) hideShapes(); }, 0);
+        setTimeout(() => {
+          if (!map.balloon.isOpen()) openInfo = null;
+          if (activePin && !map.balloon.isOpen()) hideShapes();
+        }, 0);
       });
     }
 
@@ -1578,7 +1633,8 @@ async function load() {
       if (shapes.length) shapesOf.set(pin, shapes);   // добавим на карту, когда нажмут на значок
       pinTypeOf.set(pin, p.type);
       if (p.id) toponymById.set(p.id, { p, pin });
-      pin.events.add('click', () => showShapes(pin));
+      pin.events.add('click', () => onToponymClick(p, pin));
+      shapes.forEach(shape => shape.events.add('click', () => onToponymClick(p, pin)));
       groups.get(p.type).add(pin);
     });
 
