@@ -193,6 +193,13 @@
   .top-num { color: var(--muted); font-variant-numeric: tabular-nums; }
   #topBtn::after { content: ' \25BE'; }
   #topBtn[aria-expanded="true"]::after { content: ' \25B4'; }
+  /* Подсказка про координаты: выделена так же, как кнопки «Нарисовать …», но это не кнопка */
+  .pick-note {
+    margin: 12px 20px 10px; padding: 8px 12px;
+    border: 1px solid var(--accent); border-radius: 8px;
+    color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent);
+    font-size: 14px; line-height: 1.4; text-align: center;
+  }
   .rules-link { margin: 0 20px 10px; }
   .rules-link button {
     font: inherit; font-size: 13px; color: var(--accent); background: none; border: 0;
@@ -284,7 +291,7 @@
   @media (max-width: 760px) {
     body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
     aside { border-right: 0; border-bottom: 1px solid var(--line); max-height: 46vh; }
-    aside.collapsed #types, aside.collapsed .tools, aside.collapsed .opt, aside.collapsed .hint, aside.collapsed .top, aside.collapsed .rules-link { display: none; }
+    aside.collapsed #types, aside.collapsed .tools, aside.collapsed .pick-note, aside.collapsed .hint, aside.collapsed .top, aside.collapsed .rules-link { display: none; }
     header {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
@@ -310,9 +317,7 @@
     </div>
     <p id="count"></p>
   </header>
-  <a id="add" class="add" href="#" target="_blank" rel="noopener"></a>
-  <label class="opt"><input type="checkbox" id="pickToggle"><span id="pickLabel"></span></label>
-  <p id="hint" class="hint"></p>
+  <div id="pickNote" class="pick-note"></div>
   <div class="draw">
     <div class="draw-modes">
       <button type="button" id="drawBtn" class="draw-btn" aria-pressed="false"></button>
@@ -466,10 +471,8 @@ const I18N = {
     notConfigured: 'Страница не настроена',
     notConfiguredLong: 'В файле config.js нужно указать YANDEX_KEY (ключ Яндекс Карт) и DATA_URL (адрес веб-приложения Apps Script). Проверьте, что config.js лежит рядом с index.html.',
     mapLabel: 'Карта топонимов',
-    hint: 'Нажмите правой кнопкой мыши на карту, чтобы скопировать координаты места',
-    hintTouch: 'Нажмите на карту, чтобы скопировать координаты места',
-    pickToggle: 'Координаты по правой кнопке мыши',
-    pickToggleTouch: 'Координаты по нажатию на карту',
+    hint: 'Нажмите правой кнопкой мыши на карту, чтобы скопировать координаты для точки',
+    hintTouch: 'Нажмите на карту, чтобы скопировать координаты для точки',
     copied: '✓ Координаты скопированы',
     copyFailed: 'Не удалось скопировать автоматически. Выделите координаты и скопируйте вручную.',
     copyBtn: 'Копировать',
@@ -563,8 +566,6 @@ const I18N = {
     hint: 'Вырӑн координатисене илме картӑна сылтӑм кнопкӑпа пусӑр',
     hintTouch: 'Вырӑн координатисене илме картӑна пусӑр',
     author: 'Информатор: {name}',
-    pickToggle: 'Координатӑсем сылтӑм кнопкӑпа',
-    pickToggleTouch: 'Координатӑсем картӑна пусса',
     copied: '✓ Копире илнӗ',
     copyFailed: 'Хӑех копире илеймерӗмӗр. Координатӑсене алӑпа копирелӗр.',
     copyBtn: 'Копире',
@@ -645,7 +646,6 @@ const iconOf = name => (TYPES.find(t => t.name === name) || {}).icon || FALLBACK
 const statusEl = document.getElementById('status');
 const countEl = document.getElementById('count');
 const typesEl = document.getElementById('types');
-const addEl = document.getElementById('add');
 
 const groups = new Map();      // вид -> коллекция меток
 const counts = new Map();      // вид -> число точек
@@ -673,11 +673,8 @@ function pickLang() {
 let lang = pickLang();
 let countState = { key: 'loading', n: 0 };
 
-// Включена ли выдача координат по клику; выбор запоминается в браузере
-function loadPick() {
-  try { return localStorage.getItem('pick') !== '0'; } catch (e) { return true; }
-}
-let pickEnabled = loadPick();
+// Координаты по клику на карте работают всегда
+const pickEnabled = true;
 let statusKey = null;
 
 function t(key, vars) {
@@ -697,21 +694,13 @@ function applyTexts() {
   document.getElementById('all').textContent = t('showAll');
   document.getElementById('none').textContent = t('hideAll');
   document.getElementById('map').setAttribute('aria-label', t('mapLabel'));
-  const hintEl = document.getElementById('hint');
-  hintEl.textContent = t(IS_TOUCH ? 'hintTouch' : 'hint');
-  hintEl.hidden = !pickEnabled;
-  document.getElementById('pickLabel').textContent = t(IS_TOUCH ? 'pickToggleTouch' : 'pickToggle');
-  document.getElementById('pickToggle').checked = pickEnabled;
+  document.getElementById('pickNote').textContent = t(IS_TOUCH ? 'hintTouch' : 'hint');
   updateDrawUI();
   renderTop();
   renderRules();
   document.getElementById('noticeText').textContent = t('noticeText');
   document.getElementById('noticeClose').textContent = t('noticeClose');
   document.getElementById('noticeX').setAttribute('aria-label', t('noticeCloseLabel'));
-  addEl.textContent = t('add');
-
-  const url = formLinkFor({}).url;
-  if (url.startsWith('http')) { addEl.href = url; addEl.hidden = false; } else { addEl.hidden = true; }
 
   countEl.textContent = countState.key === 'count' ? t('count', { n: countState.n }) : t(countState.key);
   if (statusKey) statusEl.textContent = t(statusKey);
@@ -1724,12 +1713,6 @@ async function load() {
 
 /* ----- События ----- */
 
-document.getElementById('pickToggle').addEventListener('change', e => {
-  pickEnabled = e.target.checked;
-  try { localStorage.setItem('pick', pickEnabled ? '1' : '0'); } catch (err) {}
-  document.getElementById('hint').hidden = !pickEnabled;
-  if (!pickEnabled && map) map.balloon.close();
-});
 document.getElementById('topBtn').addEventListener('click', e => {
   const open = e.currentTarget.getAttribute('aria-expanded') !== 'true';
   e.currentTarget.setAttribute('aria-expanded', String(open));
