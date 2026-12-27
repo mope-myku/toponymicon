@@ -1175,6 +1175,20 @@ function applyPinScale(force) {
   pinObjects.forEach(pm => pm.options.set('iconShape', { type: 'Circle', coordinates: [0, 0], radius }));
 }
 
+function ensurePosition(p) {
+  const bad = !isFinite(p.lat) || !isFinite(p.lon) || p.lat === null || p.lon === null ||
+    (Number(p.lat) === 0 && Number(p.lon) === 0) || Math.abs(p.lat) > 90 || Math.abs(p.lon) > 180;
+  if (!bad) return true;
+  const area = cleanPath(p.area, 3), line = cleanPath(p.line, 2);
+  if (area) {
+    p.lat = area.reduce((a, v) => a + v[0], 0) / area.length;
+    p.lon = area.reduce((a, v) => a + v[1], 0) / area.length;
+    return true;
+  }
+  if (line) { const m = line[Math.floor(line.length / 2)]; p.lat = m[0]; p.lon = m[1]; return true; }
+  return false;
+}
+
 /* ----- Окно топонима открывается над объектом, а не на нём ----- */
 
 let openInfo = null;   // { p, pin, anchor } окно топонима, которое сейчас открыто
@@ -1663,7 +1677,9 @@ async function load() {
 
     const res = await fetch(DATA_URL);
     if (!res.ok) throw new Error('HTTP ' + res.status);
-    const points = await res.json();
+    // Топоним без своей точки (пустые координаты или 0, 0) ставим в центр области или на середину линии;
+    // если и их нет, не показываем (иначе значок оказался бы в океане у Африки)
+    const points = (await res.json()).filter(ensurePosition);
 
     // Исправляем буквы, у которых чёрточка отделилась и стоит отдельным знаком после буквы
     points.forEach(p => {
