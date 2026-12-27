@@ -30,11 +30,11 @@ window.APP_CONFIG = {
   FORM_FIELDS: {
     type: 'entry.544887168',
     name: 'entry.1800132254',
+    lang: 'entry.1784398165',
     desc: 'entry.1594902882',
     nick: 'entry.1172526675',
     key: 'entry.564862798',
     edit: 'entry.1525251514',
-    lang: 'entry.1784398165',
   },
 
   // Оформление
