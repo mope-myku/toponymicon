@@ -34,6 +34,7 @@ window.APP_CONFIG = {
     nick: 'entry.1172526675',
     key: 'entry.564862798',
     edit: 'entry.1525251514',
+    lang: 'entry.1784398165',
   },
 
   // Оформление
