@@ -291,6 +291,173 @@
   }
   @media (prefers-color-scheme: dark) { .notice-ok { color: #10201a; } }
   .notice-x:focus-visible, .notice-ok:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+  /* ===== Анимированная инструкция ===== */
+  .tour-box { width: min(780px, 100%); }
+  .tour-skip { flex: none; font: inherit; font-size: 14px; color: var(--muted); background: none; border: 0; cursor: pointer; text-decoration: underline; padding: 6px 4px; }
+  .tour-skip:hover { color: var(--ink); }
+  .tour-body { min-height: 0; overflow-y: auto; padding: 8px 32px 4px; }
+  .tour-text h3 { margin: 14px 0 4px; font-size: 19px; }
+  .tour-text p { margin: 0; font-size: 16px; line-height: 1.5; color: var(--ink); }
+  .tour-dots { display: flex; justify-content: center; gap: 8px; padding: 10px 0 4px; }
+  .tour-dots button { width: 11px; height: 11px; padding: 0; border-radius: 50%; border: 1px solid var(--accent); background: transparent; cursor: pointer; }
+  .tour-dots button[aria-current="true"] { background: var(--accent); }
+  .tour-dots button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .tour-foot { display: flex; gap: 10px; }
+  .tour-foot button { flex: 1; width: auto; font-size: 16px; padding: 12px 14px; }
+  .tour-foot button:disabled { opacity: .45; cursor: default; }
+  @media (max-width: 760px) { .tour-body { padding: 6px 16px 2px; } .tour-text p { font-size: 15px; } }
+
+  /* Сцена: «карта» с мини-значками, окнами и курсором. Все размеры в em, поэтому сцена масштабируется целиком */
+  .tour-stage {
+    position: relative; aspect-ratio: 16 / 9; overflow: hidden;
+    border: 1px solid var(--line); border-radius: 12px; background: #e7efe5;
+    container-type: inline-size; font-size: 12px; font-size: clamp(8px, 2.15cqw, 15px); color: #1c2823;
+    user-select: none;
+  }
+  .tour-stage .t-decor, .tour-stage .t-over { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .t-pin {
+    position: absolute; width: 3em; height: 3em; margin: -1.5em 0 0 -1.5em;
+    display: grid; place-items: center; font-size: 1.3em;
+    background-repeat: no-repeat; background-size: 100% 100%;
+    filter: drop-shadow(0 .12em .2em rgba(0,0,0,.35));
+  }
+  .t-pin.dot::after {
+    content: ''; position: absolute; right: -.1em; bottom: -.1em; width: .55em; height: .55em;
+    border-radius: 50%; background: #2c6a4f; border: .12em solid #fff; box-sizing: border-box;
+  }
+  .t-card { position: absolute; transform: translate(-50%, -100%); width: 17em; z-index: 3; }
+  .t-in {
+    position: relative; background: #fff; border-radius: .7em; padding: .75em .95em .8em;
+    box-shadow: 0 .25em 1.1em rgba(0,0,0,.3); line-height: 1.35; text-align: left; display: block;
+  }
+  .t-in > * { display: block; }
+  .t-name { font: 600 1.2em/1.2 "Iowan Old Style", "Palatino Linotype", Georgia, serif; }
+  .t-type { color: #5b6b64; font-size: .9em; }
+  .t-pill { display: inline-block; margin: .15em 0 .25em; padding: 0 .6em; border: 1px solid #2c6a4f; border-radius: 999px; color: #2c6a4f; background: #eef5f1; font-weight: 600; font-size: .78em; }
+  .t-text { font-size: .95em; }
+  .t-author { color: #5b6b64; font-size: .85em; font-style: italic; margin-top: .3em; }
+  .t-tail { position: absolute; left: 50%; bottom: -.4em; width: .85em; height: .85em; background: #fff; transform: translateX(-50%) rotate(45deg); }
+  .t-btn { display: inline-block !important; margin: .5em .4em 0 0; padding: .3em .7em; border: 1px solid #2c6a4f; border-radius: .5em; color: #2c6a4f; background: #fff; font-weight: 600; font-size: .85em; }
+  .t-btn.main { background: #2c6a4f; color: #fff; }
+  .t-btn.del { color: #a8323a; border-color: #a8323a; }
+  .t-cursor {
+    position: absolute; width: 1.7em; height: 1.7em; z-index: 6; pointer-events: none;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 2l7 19 3-8 8-3z' fill='%23111' stroke='%23fff' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat 0 0 / contain;
+  }
+  .t-ripple { position: absolute; width: 2.4em; height: 2.4em; margin: -1.2em 0 0 -1.2em; border: .2em solid #2c6a4f; border-radius: 50%; z-index: 4; }
+  .t-mouse { position: absolute; width: 2.6em; height: 3.7em; border: .18em solid #1c2823; border-radius: 1.3em; background: #fff; z-index: 5; overflow: hidden; }
+  .t-mouse i { position: absolute; top: 0; width: 50%; height: 1.5em; background: #fff; }
+  .t-mouse .l { left: 0; border-right: .14em solid #1c2823; border-bottom: .14em solid #1c2823; }
+  .t-mouse .r { right: 0; border-bottom: .14em solid #1c2823; background: #2c6a4f; }
+  .t-form { position: absolute; width: 38%; z-index: 4; background: #fff; border-radius: .7em; box-shadow: 0 .25em 1.1em rgba(0,0,0,.3); overflow: hidden; }
+  .t-form b { display: block; padding: .5em .9em; background: #6b3fa0; color: #fff; font-size: .95em; }
+  .t-form span { display: block; margin: .55em .9em 0; font-size: .75em; color: #5b6b64; }
+  .t-form em { display: block; margin: .15em .9em .6em; padding: .35em .55em; border: 1px solid #cdd7d1; border-radius: .35em; font-style: normal; font-size: .85em; min-height: 1.8em; }
+  .t-dot { position: absolute; width: 1.7em; height: 1.7em; margin: -.85em 0 0 -.85em; border-radius: 50%; background: #c8553d; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: .85em; border: .12em solid #fff; z-index: 2; }
+  .t-spot { position: absolute; width: 1.1em; height: 1.1em; margin: -.55em 0 0 -.55em; border-radius: 50%; background: #c8553d; border: .15em solid #fff; z-index: 2; }
+  .t-poly { fill: #2c6a4f; fill-opacity: .22; stroke: #2c6a4f; stroke-width: 2px; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+  .t-draw { fill: #c8553d; fill-opacity: .25; stroke: #c8553d; stroke-width: 2.5px; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+  .t-seg { stroke: #c8553d; stroke-width: 2.5px; vector-effect: non-scaling-stroke; }
+  .t-tool { position: absolute; top: 3%; padding: .35em .6em; border: 1px solid #2c6a4f; border-radius: .5em; background: #fff; color: #2c6a4f; font-size: .85em; z-index: 2; white-space: nowrap; }
+  .t-panel { position: absolute; left: 0; top: 0; bottom: 0; width: 39%; background: #f8faf8; border-right: 1px solid #cdd7d1; z-index: 2; padding: .8em .9em; font-size: .9em; }
+  .t-panel h4 { margin: 0 0 .4em; font: 600 1.15em/1.2 "Iowan Old Style", Georgia, serif; }
+  .t-langs { display: inline-flex; border: 1px solid #cdd7d1; border-radius: .45em; overflow: hidden; font-size: .85em; margin-bottom: .6em; }
+  .t-langs span { padding: .15em .6em; }
+  .t-row { display: flex; align-items: center; gap: .55em; padding: .3em 0; }
+  .t-cb { position: relative; width: 1.15em; height: 1.15em; border-radius: .25em; border: 1px solid #2c6a4f; background: #2c6a4f; flex: none; }
+  .t-cb::after { content: ''; position: absolute; left: .32em; top: .1em; width: .3em; height: .6em; border: solid #fff; border-width: 0 .15em .15em 0; transform: rotate(45deg); }
+  .t-topbtn { display: inline-block; margin-top: .5em; padding: .3em .7em; border: 1px solid #2c6a4f; border-radius: .5em; color: #2c6a4f; font-weight: 600; }
+  .t-toplist { margin-top: .4em; font-size: .9em; }
+  .t-toplist div { display: flex; justify-content: space-between; padding: .15em 0; border-bottom: 1px solid #dfe6e1; }
+
+  /* Анимации: у каждой сцены петля 8 секунд. Исходные значения это КОНЕЧНЫЙ кадр,
+     поэтому при выключенной анимации («уменьшить движение») видна готовая картинка. */
+  .tour-stage * { animation-duration: 8s; animation-iteration-count: infinite; animation-timing-function: ease-in-out; }
+
+  .s1-cur { left: 62%; top: 64%; animation-name: s1-cur; }
+  .s1-pin { animation-name: s1-pin; }
+  .s1-card { animation-name: s1-card; }
+  @keyframes s1-cur { 0%{opacity:0;left:8%;top:84%;transform:scale(1)} 4%{opacity:1;left:8%;top:84%} 28%{left:62%;top:64%;transform:scale(1)} 32%{transform:scale(.78)} 36%{transform:scale(1)} 88%{opacity:1;left:62%;top:64%} 96%,100%{opacity:0;left:62%;top:64%} }
+  @keyframes s1-pin { 0%,30%{transform:scale(1)} 34%{transform:scale(1.25)} 40%,100%{transform:scale(1)} }
+  @keyframes s1-card { 0%,37%{opacity:0} 43%,88%{opacity:1} 95%,100%{opacity:0} }
+
+  .s2-cur { left: 50%; top: 70%; animation-name: s2-cur; }
+  .s2-pin { animation-name: s2-pin; }
+  .s2-poly { animation-name: s2-poly; transform-origin: 50% 70%; transform-box: view-box; }
+  .s2-card { animation-name: s2-card; }
+  @keyframes s2-cur { 0%{opacity:0;left:10%;top:86%;transform:scale(1)} 4%{opacity:1;left:10%;top:86%} 24%{left:50%;top:70%;transform:scale(1)} 28%{transform:scale(.78)} 32%{transform:scale(1)} 88%{opacity:1;left:50%;top:70%} 96%,100%{opacity:0;left:50%;top:70%} }
+  @keyframes s2-pin { 0%,26%{transform:scale(1)} 30%{transform:scale(1.25)} 36%,100%{transform:scale(1)} }
+  @keyframes s2-poly { 0%,32%{opacity:0} 42%,90%{opacity:1} 97%,100%{opacity:0} }
+  @keyframes s2-card { 0%,48%{opacity:0} 54%,90%{opacity:1} 97%,100%{opacity:0} }
+
+  .s3-cur { left: 41%; top: 60%; animation-name: s3-cur; }
+  .s3-spot { animation-name: s3-spot; }
+  .s3-rip { left: 41%; top: 60%; animation-name: s3-rip; }
+  .s3-r { animation-name: s3-r; }
+  .s3-card { animation-name: s3-card; }
+  .s3-link { animation-name: s3-link; }
+  .s3-form { left: 57%; top: 12%; animation-name: s3-form; }
+  @keyframes s3-cur { 0%{opacity:0;left:8%;top:20%;transform:scale(1)} 4%{opacity:1;left:8%;top:20%} 22%{left:41%;top:60%} 50%{left:41%;top:60%} 60%{left:43%;top:48%;transform:scale(1)} 63%{transform:scale(.78)} 66%{transform:scale(1)} 90%{opacity:1;left:43%;top:48%} 96%,100%{opacity:0;left:43%;top:48%} }
+  @keyframes s3-spot { 0%,20%{opacity:0} 24%,90%{opacity:1} 97%,100%{opacity:0} }
+  @keyframes s3-rip { 0%,26%{opacity:0;transform:scale(.3)} 28%{opacity:1;transform:scale(.4)} 40%{opacity:0;transform:scale(1.5)} 100%{opacity:0} }
+  @keyframes s3-r { 0%,24%{background:#fff} 27%,36%{background:#2c6a4f} 40%,100%{background:#fff} }
+  @keyframes s3-card { 0%,34%{opacity:0} 40%,90%{opacity:1} 97%,100%{opacity:0} }
+  @keyframes s3-link { 0%,44%{background:#fff;color:#2c6a4f} 50%,66%{background:#2c6a4f;color:#fff} 72%,100%{background:#fff;color:#2c6a4f} }
+  @keyframes s3-form { 0%,64%{opacity:0;left:105%} 74%,90%{opacity:1;left:57%} 97%,100%{opacity:0;left:57%} }
+
+  .s4-tool { animation-name: s4-tool; }
+  .s4-cur { left: 80%; top: 87%; animation-name: s4-cur; }
+  .s4-d1 { animation-name: s4-d1; } .s4-d2 { animation-name: s4-d2; } .s4-d3 { animation-name: s4-d3; } .s4-d4 { animation-name: s4-d4; } .s4-d5 { animation-name: s4-d5; }
+  .s4-l1 { animation-name: s4-l1; } .s4-l2 { animation-name: s4-l2; } .s4-l3 { animation-name: s4-l3; } .s4-l4 { animation-name: s4-l4; } .s4-fill { animation-name: s4-fill; }
+  .s4-done { animation-name: s4-done; }
+  .s4-card { animation-name: s4-card; }
+  @keyframes s4-tool { 0%,10%{background:#fff;color:#2c6a4f} 13%,92%{background:#2c6a4f;color:#fff} 98%,100%{background:#fff;color:#2c6a4f} }
+  @keyframes s4-cur { 0%{opacity:0;left:48%;top:12%;transform:scale(1)} 3%{opacity:1;left:48%;top:12%} 10%{left:13%;top:8%;transform:scale(1)} 12%{transform:scale(.78)} 14%{transform:scale(1)}
+     20%{left:30%;top:45%} 22%{transform:scale(.78)} 24%{transform:scale(1)}
+     30%{left:55%;top:35%} 32%{transform:scale(.78)} 34%{transform:scale(1)}
+     40%{left:72%;top:52%} 42%{transform:scale(.78)} 44%{transform:scale(1)}
+     50%{left:62%;top:76%} 52%{transform:scale(.78)} 54%{transform:scale(1)}
+     60%{left:36%;top:72%} 62%{transform:scale(.78)} 64%{transform:scale(1)}
+     72%{left:80%;top:87%} 74%{transform:scale(.78)} 76%{transform:scale(1)} 92%{opacity:1;left:80%;top:87%} 98%,100%{opacity:0;left:80%;top:87%} }
+  @keyframes s4-d1 { 0%,21%{opacity:0} 23%,92%{opacity:1} 98%,100%{opacity:0} }
+  @keyframes s4-d2 { 0%,31%{opacity:0} 33%,92%{opacity:1} 98%,100%{opacity:0} }
+  @keyframes s4-d3 { 0%,41%{opacity:0} 43%,92%{opacity:1} 98%,100%{opacity:0} }
+  @keyframes s4-d4 { 0%,51%{opacity:0} 53%,92%{opacity:1} 98%,100%{opacity:0} }
+  @keyframes s4-d5 { 0%,61%{opacity:0} 63%,92%{opacity:1} 98%,100%{opacity:0} }
+  @keyframes s4-l1 { 0%,32%{opacity:0} 34%,92%{opacity:1} 98%,100%{opacity:0} }
+  @keyframes s4-l2 { 0%,42%{opacity:0} 44%,92%{opacity:1} 98%,100%{opacity:0} }
+  @keyframes s4-l3 { 0%,52%{opacity:0} 54%,92%{opacity:1} 98%,100%{opacity:0} }
+  @keyframes s4-l4 { 0%,62%{opacity:0} 64%,92%{opacity:1} 98%,100%{opacity:0} }
+  @keyframes s4-fill { 0%,66%{opacity:0} 70%,92%{opacity:1} 98%,100%{opacity:0} }
+  @keyframes s4-done { 0%,62%{opacity:0} 66%,92%{opacity:1} 98%,100%{opacity:0} }
+  @keyframes s4-card { 0%,76%{opacity:0} 80%,92%{opacity:1} 98%,100%{opacity:0} }
+
+  .s5-cur { left: 66%; top: 80%; animation-name: s5-cur; }
+  .s5-b1 { animation-name: s5-b1; } .s5-b2 { animation-name: s5-b2; } .s5-b3 { animation-name: s5-b3; }
+  .s5-note { animation-name: s5-note; }
+  @keyframes s5-cur { 0%{opacity:0;left:14%;top:96%;transform:scale(1)} 4%{opacity:1;left:14%;top:96%} 14%{left:31%;top:81%} 17%{transform:scale(.78)} 20%{transform:scale(1)} 50%{left:31%;top:81%}
+     60%{left:49%;top:81%} 63%{transform:scale(.78)} 66%{transform:scale(1)} 76%{left:64%;top:81%} 79%{transform:scale(.78)} 82%{transform:scale(1)} 92%{opacity:1;left:64%;top:81%} 98%,100%{opacity:0;left:64%;top:81%} }
+  @keyframes s5-b1 { 0%,13%{background:#fff;color:#2c6a4f} 17%,36%{background:#2c6a4f;color:#fff} 42%,100%{background:#fff;color:#2c6a4f} }
+  @keyframes s5-b2 { 0%,58%{background:#fff;color:#2c6a4f} 63%,72%{background:#2c6a4f;color:#fff} 76%,100%{background:#fff;color:#2c6a4f} }
+  @keyframes s5-b3 { 0%,74%{background:#fff;color:#a8323a} 79%,92%{background:#a8323a;color:#fff} 98%,100%{background:#fff;color:#a8323a} }
+  @keyframes s5-note { 0%,22%{opacity:0;max-height:0} 30%,92%{opacity:1;max-height:6em} 98%,100%{opacity:0;max-height:0} }
+
+  .s6-cur { left: 5%; top: 50%; animation-name: s6-cur; }
+  .s6-cb { animation-name: s6-cb; }
+  .s6-pin { animation-name: s6-pin; }
+  .s6-ru { animation-name: s6-ru; } .s6-cv { animation-name: s6-cv; }
+  .s6-top { animation-name: s6-top; }
+  @keyframes s6-cur { 0%{opacity:0;left:40%;top:70%;transform:scale(1)} 4%{opacity:1;left:40%;top:70%} 16%{left:5%;top:50%} 19%{transform:scale(.78)} 22%{transform:scale(1)} 50%{left:5%;top:50%} 54%{transform:scale(.78)} 57%{transform:scale(1)}
+     66%{left:31%;top:17%} 69%{transform:scale(.78)} 72%{transform:scale(1)} 82%{left:12%;top:79%} 85%{transform:scale(.78)} 88%{transform:scale(1)} 94%{opacity:1;left:12%;top:79%} 99%,100%{opacity:0;left:12%;top:79%} }
+  @keyframes s6-cb { 0%,18%{background:#2c6a4f} 22%,52%{background:#fff} 56%,100%{background:#2c6a4f} }
+  @keyframes s6-pin { 0%,20%{opacity:1} 26%,52%{opacity:0} 58%,100%{opacity:1} }
+  @keyframes s6-ru { 0%,68%{background:#2c6a4f;color:#fff} 72%,100%{background:transparent;color:inherit} }
+  @keyframes s6-cv { 0%,68%{background:transparent;color:inherit} 72%,100%{background:#2c6a4f;color:#fff} }
+  @keyframes s6-top { 0%,82%{opacity:0;max-height:0} 88%,100%{opacity:1;max-height:8em} }
+
+  @media (prefers-reduced-motion: reduce) { .tour-stage * { animation: none !important; } }
+
   .opt { display: flex; align-items: center; gap: 10px; margin: 0 20px 8px; cursor: pointer; font-size: 14px; }
   .opt input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
 
@@ -343,6 +510,7 @@
     <ol id="topList" class="top-list" hidden></ol>
   </div>
   <div class="rules-link"><button type="button" id="rulesOpen"></button></div>
+  <div class="rules-link"><button type="button" id="tourOpen"></button></div>
   <div class="tools">
     <button type="button" id="all"></button>
     <button type="button" id="none"></button>
@@ -364,6 +532,24 @@
     </div>
     <div class="rules-body" id="rulesBody" tabindex="0"></div>
     <div class="rules-foot"><button type="button" id="rulesAgree"></button></div>
+  </div>
+</div>
+
+<div id="tour" class="rules tour" role="dialog" aria-modal="true" aria-labelledby="tourTitle" hidden>
+  <div class="rules-box tour-box">
+    <div class="rules-top">
+      <h2 id="tourTitle"></h2>
+      <button type="button" id="tourSkip" class="tour-skip"></button>
+    </div>
+    <div class="tour-body">
+      <div class="tour-stage" id="tourStage" aria-hidden="true"></div>
+      <div class="tour-text" id="tourText" aria-live="polite"></div>
+      <div class="tour-dots" id="tourDots"></div>
+    </div>
+    <div class="rules-foot tour-foot">
+      <button type="button" id="tourBack" class="secondary"></button>
+      <button type="button" id="tourNext"></button>
+    </div>
   </div>
 </div>
 
@@ -414,6 +600,8 @@ const DEFAULT_CONFIG = {
   DEFAULT_VIEW: { center: [55.75, 37.62], zoom: 5 },
   TOP_AUTHORS: 10,
   RULES_VERSION: 1,          // поменяйте число, и окно с правилами снова покажется всем, даже согласившимся раньше
+  TOUR_ENABLED: true,        // анимированная инструкция при первом запуске; false = не показывать
+  TOUR_VERSION: 1,           // поменяйте число, и инструкция снова покажется всем
   NOTICE_ENABLED: true,      // окошко «Сайт активно дорабатывается»; false = не показывать
   RULES_REMEMBER: true,      // true: окно показывается один раз и запоминается; false: при каждом открытии сайта
   PIN_SCALE: { zoomFull: 12, zoomMin: 6, minScale: 0.5 },
@@ -454,7 +642,7 @@ Object.keys(DEFAULT_CONFIG).forEach(k => {
   CFG[k] = u === undefined ? d : (d && typeof d === 'object' && !Array.isArray(d) ? Object.assign({}, d, u) : u);
 });
 const { YANDEX_KEY, DATA_URL, FORM_URLS, FORM_ENTRY, FORM_ENTRY_AREA, FORM_ENTRY_LINE, FORM_FIELDS,
-        AREA_COLOR, LINE_COLOR, DEFAULT_VIEW, TOP_AUTHORS, RULES_VERSION, RULES_REMEMBER, NOTICE_ENABLED,
+        AREA_COLOR, LINE_COLOR, DEFAULT_VIEW, TOP_AUTHORS, RULES_VERSION, RULES_REMEMBER, NOTICE_ENABLED, TOUR_ENABLED, TOUR_VERSION,
         PIN_SCALE, PIN_SHAPE, PIN_STROKE, TYPES } = CFG;
 
 /* ================== ТЕКСТЫ САЙТА ==================
@@ -485,6 +673,29 @@ const I18N = {
     suggestHere: 'Предложить топоним здесь',
     author: 'Информатор: {name}',
     langLabel: 'Язык названия: {lang}',
+    tourOpen: 'Как пользоваться сайтом',
+    tourNext: 'Далее',
+    tourBack: 'Назад',
+    tourSkip: 'Пропустить',
+    tourStart: 'Начать',
+    tourStepLabel: 'Шаг {n}',
+    tour: {
+      title: 'Как пользоваться сайтом',
+      steps: [
+        { h: 'Метки на карте',
+          t: 'Нажмите на значок, и откроется окно топонима: название, вид, язык названия, описание и информатор. Повторное нажатие на тот же значок закрывает окно.' },
+        { h: 'Области и линии',
+          t: 'Значок с зелёной точкой означает, что у топонима есть область или линия. Нажмите на него, и граница появится на карте. Окно открывается над ней и не закрывает её.' },
+        { h: 'Как добавить топоним',
+          t: 'Нажмите правой кнопкой мыши на нужное место (на телефоне просто нажмите на карту). Координаты скопируются, а в окне появится ссылка «Предложить топоним здесь»: она откроет форму с готовыми координатами.' },
+        { h: 'Рисуем область или линию',
+          t: 'Кнопки «Нарисовать область» и «Нарисовать линию» слева: отметьте точки на карте и нажмите «Готово». Граница скопируется и подставится в форму.' },
+        { h: 'Описания, исправление, удаление',
+          t: 'В окне топонима можно добавить своё описание (оно появится под описанием первого информатора), исправить топоним или удалить его. Информатор топонима исправляет и удаляет сразу, у остальных запрос ждёт одобрения модераторов.' },
+        { h: 'Фильтры, язык и топ',
+          t: 'Слева можно скрывать и показывать виды топонимов, переключать язык сайта и смотреть топ информаторов. Правила и эту инструкцию можно открыть снова ссылками слева.' },
+      ],
+    },
     noticeText: 'Сайт активно дорабатывается',
     noticeClose: 'Понятно',
     noticeCloseLabel: 'Закрыть',
@@ -705,6 +916,8 @@ function applyTexts() {
   updateDrawUI();
   renderTop();
   renderRules();
+  document.getElementById('tourOpen').textContent = t('tourOpen');
+  if (!tourEl.hidden) renderTour();
   document.getElementById('noticeText').textContent = t('noticeText');
   document.getElementById('noticeClose').textContent = t('noticeClose');
   document.getElementById('noticeX').setAttribute('aria-label', t('noticeCloseLabel'));
@@ -1408,7 +1621,7 @@ function openRules() {
 function closeRules() {
   rulesEl.hidden = true;
   if (lastFocus && lastFocus.focus) lastFocus.focus();
-  maybeShowNotice();     // если окошко ещё не показывали в этот визит, оно появится после правил
+  if (!maybeShowTour()) maybeShowNotice();     // после правил: инструкция (в первый раз), затем окошко-объявление
 }
 
 /* ----- Окошко «Сайт активно дорабатывается» ----- */
@@ -1417,7 +1630,7 @@ const noticeEl = document.getElementById('notice');
 
 // Показывается один раз за визит (пока открыта вкладка) и только когда окно с правилами закрыто
 function maybeShowNotice() {
-  if (!NOTICE_ENABLED || !rulesEl.hidden) return;
+  if (!NOTICE_ENABLED || !rulesEl.hidden || !tourEl.hidden) return;
   try {
     if (sessionStorage.getItem('noticeSeen') === '1') return;
     sessionStorage.setItem('noticeSeen', '1');
@@ -1563,6 +1776,173 @@ noteDlg.addEventListener('keydown', e => {
   if (e.key !== 'Tab') return;
   const stops = [...noteDlg.querySelectorAll('textarea, input, button')];
   const i = stops.indexOf(document.activeElement);
+  if (e.shiftKey && i <= 0) { e.preventDefault(); stops[stops.length - 1].focus(); }
+  else if (!e.shiftKey && i === stops.length - 1) { e.preventDefault(); stops[0].focus(); }
+});
+
+/* ----- Анимированная инструкция ----- */
+
+const tourEl = document.getElementById('tour');
+let tourIdx = 0;
+let tourReturn = null;
+
+// Те же значки, что на настоящей карте (форма и цвет берутся из настроек)
+function tourPinBg() {
+  const def = PIN_SHAPES[PIN_SHAPE] || PIN_SHAPES.circle;
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><g fill="#ffffff" stroke="' + PIN_STROKE +
+    '" stroke-width="2.5" stroke-linejoin="round">' + def.svg + '</g></svg>';
+  return "url('data:image/svg+xml," + encodeURIComponent(svg) + "')";
+}
+const tpin = (x, y, icon, cls) =>
+  '<div class="t-pin ' + (cls || '') + '" style="left:' + x + '%;top:' + y + '%;background-image:' + tourPinBg() + '">' + icon + '</div>';
+
+const TOUR_MAP =
+  '<svg class="t-decor" viewBox="0 0 160 90" preserveAspectRatio="none" aria-hidden="true">' +
+  '<rect width="160" height="90" fill="#e7efe5"/>' +
+  '<ellipse cx="132" cy="18" rx="22" ry="11" fill="#cfe3c7"/><ellipse cx="24" cy="76" rx="20" ry="10" fill="#cfe3c7"/>' +
+  '<path d="M-5 72 C 30 56, 55 82, 90 64 S 150 42, 170 54" fill="none" stroke="#a9cde0" stroke-width="5" stroke-linecap="round"/>' +
+  '<path d="M22 0 L 40 90 M 0 32 L 160 22 M 104 0 L 132 90" stroke="#f7f4ea" stroke-width="3" fill="none"/></svg>';
+
+const tcard = (cls, left, top, inner) =>
+  '<div class="t-card ' + cls + '" style="left:' + left + '%;top:' + top + '%"><span class="t-in">' + inner + '</span><i class="t-tail"></i></div>';
+const toponymInner = () =>
+  '<b class="t-name">Колонкӑ</b><span class="t-type">' + esc(typeLabel('Родник, ключ')) + '</span>' +
+  '<span class="t-pill">' + esc(t('langLabel', { lang: 'чувашский' })) + '</span>' +
+  '<span class="t-text">Всё детство бегали сюда пить воду</span>' +
+  '<i class="t-author">' + esc(t('author', { name: 'Мария' })) + '</i>';
+
+const TOUR_SCENES = [
+  // 1. нажали на значок: открылось окно
+  () => TOUR_MAP + tpin(26, 74, '🌾') + tpin(62, 64, '💧', 's1-pin') + tpin(82, 80, '🌲') +
+    tcard('s1-card', 62, 53, toponymInner()) + '<div class="t-cursor s1-cur"></div>',
+
+  // 2. значок с точкой: раскрывается область
+  () => TOUR_MAP +
+    '<svg class="t-over" viewBox="0 0 160 90" preserveAspectRatio="none" aria-hidden="true"><polygon class="t-poly s2-poly" points="56,40 92,36 118,56 104,80 64,84 42,62"/></svg>' +
+    tpin(50, 70, '💧', 'dot s2-pin') + tcard('s2-card', 50, 38, toponymInner()) + '<div class="t-cursor s2-cur"></div>',
+
+  // 3. правый клик: координаты и ссылка на форму
+  () => TOUR_MAP + '<i class="t-spot s3-spot" style="left:41%;top:60%"></i><i class="t-ripple s3-rip"></i>' +
+    tcard('s3-card', 41, 56,
+      '<b class="t-name">55.120319, 46.346403</b><span class="t-text">' + esc(t('copied')) + '</span>' +
+      '<span class="t-btn s3-link">' + esc(t('suggestHere')) + '</span>') +
+    '<div class="t-form s3-form"><b>Google Формы</b><span>Координаты</span><em>55.120319, 46.346403</em><span>Название</span><em></em></div>' +
+    '<div class="t-mouse" style="left:88%;top:70%"><i class="l"></i><i class="r s3-r"></i></div><div class="t-cursor s3-cur"></div>',
+
+  // 4. рисуем область
+  () => TOUR_MAP +
+    '<svg class="t-over" viewBox="0 0 160 90" preserveAspectRatio="none" aria-hidden="true">' +
+    '<polygon class="t-draw s4-fill" points="48,40.5 88,31.5 115,47 99,68 58,65"/>' +
+    '<line class="t-seg s4-l1" x1="48" y1="40.5" x2="88" y2="31.5"/><line class="t-seg s4-l2" x1="88" y1="31.5" x2="115" y2="47"/>' +
+    '<line class="t-seg s4-l3" x1="115" y1="47" x2="99" y2="68"/><line class="t-seg s4-l4" x1="99" y1="68" x2="58" y2="65"/></svg>' +
+    '<div class="t-tool s4-tool" style="left:2.5%">' + esc(t('drawBtn')) + '</div><div class="t-tool" style="left:30%">' + esc(t('lineBtn')) + '</div>' +
+    '<i class="t-dot s4-d1" style="left:30%;top:45%">1</i><i class="t-dot s4-d2" style="left:55%;top:35%">2</i><i class="t-dot s4-d3" style="left:72%;top:52%">3</i>' +
+    '<i class="t-dot s4-d4" style="left:62%;top:76%">4</i><i class="t-dot s4-d5" style="left:36%;top:72%">5</i>' +
+    '<div class="t-tool s4-done" style="left:70%;top:80%;background:#2c6a4f;color:#fff">' + esc(t('drawDone')) + '</div>' +
+    tcard('s4-card', 80, 33, '<b class="t-name">' + esc(t('areaTitle', { n: 5 })) + '</b><span class="t-text">' + esc(t('areaCopied')) + '</span>') +
+    '<div class="t-cursor s4-cur"></div>',
+
+  // 5. окно с кнопками: описание, исправить, удалить
+  () => TOUR_MAP +
+    '<div class="t-card" style="left:50%;top:97%;width:62%"><span class="t-in">' + toponymInner() +
+    '<span class="t-text" style="margin-top:.4em;border-top:1px solid #cdd7d1;padding-top:.3em"><b style="font-size:.85em;color:#5b6b64">' + esc(t('notesHeading')) + '</b></span>' +
+    '<span class="t-text" style="font-size:.85em">Ещё называли «Кӗтмен ҫӑл куҫӗ»<i class="t-author" style="display:block">' + esc(t('author', { name: 'Иван' })) + '</i></span>' +
+    '<span class="t-text s5-note" style="font-size:.85em;overflow:hidden">Летом тут всегда прохладно <i style="background:#fff3c4;border-radius:.4em;padding:0 .4em;font-style:normal;font-size:.8em">на проверке у модераторов</i></span>' +
+    '<span class="t-btn s5-b1">' + esc(t('noteBtn')) + '</span><span class="t-btn main s5-b2" style="background:#fff;color:#2c6a4f">' + esc(t('editBtn')) + '</span>' +
+    '<span class="t-btn del s5-b3">' + esc(t('delBtn')) + '</span></span><i class="t-tail" style="display:none"></i></div>' +
+    '<div class="t-cursor s5-cur"></div>',
+
+  // 6. фильтры, язык, топ
+  () => TOUR_MAP + tpin(60, 34, '💧', 's6-pin') + tpin(80, 58, '🌲') + tpin(68, 80, '⛰️') +
+    '<div class="t-panel"><h4>' + esc(t('title')) + '</h4>' +
+    '<div class="t-langs"><span class="s6-ru" style="background:#2c6a4f;color:#fff">Русский</span><span class="s6-cv">Чӑвашла</span></div>' +
+    '<div class="t-row"><i class="t-cb s6-cb"></i><span>💧 ' + esc(typeLabel('Родник, ключ')) + '</span></div>' +
+    '<div class="t-row"><i class="t-cb"></i><span>🌲 ' + esc(typeLabel('Лес, роща')) + '</span></div>' +
+    '<div class="t-row"><i class="t-cb"></i><span>⛰️ ' + esc(typeLabel('Холм, гора, косогор')) + '</span></div>' +
+    '<span class="t-topbtn">' + esc(t('topBtn')) + '</span>' +
+    '<div class="t-toplist s6-top" style="overflow:hidden"><div><span>1. Мария</span><span>5</span></div><div><span>2. Иван</span><span>3</span></div></div></div>' +
+    '<div class="t-cursor s6-cur"></div>',
+];
+
+function currentTour() { return (I18N[lang] && I18N[lang].tour) || I18N.ru.tour; }
+
+function renderTour() {
+  const tr = currentTour();
+  const n = Math.min(tr.steps.length, TOUR_SCENES.length);
+  if (tourIdx > n - 1) tourIdx = n - 1;
+  document.getElementById('tourTitle').textContent = tr.title;
+  document.getElementById('tourSkip').textContent = t('tourSkip');
+  document.getElementById('tourStage').innerHTML = TOUR_SCENES[tourIdx]();     // заново вставляем, чтобы анимация шла с начала
+
+  const st = tr.steps[tourIdx];
+  const text = document.getElementById('tourText');
+  text.replaceChildren();
+  const h = document.createElement('h3'); h.textContent = st.h;
+  const para = document.createElement('p'); para.textContent = st.t;
+  text.append(h, para);
+
+  const dots = document.getElementById('tourDots');
+  dots.replaceChildren();
+  for (let i = 0; i < n; i++) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('aria-label', t('tourStepLabel', { n: i + 1 }));
+    if (i === tourIdx) b.setAttribute('aria-current', 'true');
+    b.addEventListener('click', () => { tourIdx = i; renderTour(); document.getElementById('tourDots').children[i].focus({ preventScroll: true }); });
+    dots.append(b);
+  }
+  document.getElementById('tourBack').textContent = t('tourBack');
+  document.getElementById('tourBack').disabled = tourIdx === 0;
+  document.getElementById('tourNext').textContent = t(tourIdx === n - 1 ? 'tourStart' : 'tourNext');
+}
+
+function tourSeen() {
+  try { return localStorage.getItem('tourSeen') === String(TOUR_VERSION); } catch (e) { return false; }
+}
+
+function openTour() {
+  tourReturn = document.activeElement;
+  tourIdx = 0;
+  renderTour();
+  tourEl.hidden = false;
+  document.getElementById('tourNext').focus({ preventScroll: true });
+}
+
+function closeTour() {
+  tourEl.hidden = true;
+  try { localStorage.setItem('tourSeen', String(TOUR_VERSION)); } catch (e) {}
+  if (tourReturn && tourReturn.focus) tourReturn.focus();
+  maybeShowNotice();
+}
+
+// При первом запуске: после правил (или сразу, если правила приняты раньше). Возвращает true, если показали.
+function maybeShowTour() {
+  if (!TOUR_ENABLED || !rulesEl.hidden || tourSeen()) return false;
+  openTour();
+  return true;
+}
+
+function tourNext() {
+  const n = Math.min(currentTour().steps.length, TOUR_SCENES.length);
+  if (tourIdx >= n - 1) { closeTour(); return; }
+  tourIdx++; renderTour();
+}
+function tourBack() { if (tourIdx > 0) { tourIdx--; renderTour(); } }
+
+document.getElementById('tourNext').addEventListener('click', tourNext);
+document.getElementById('tourBack').addEventListener('click', tourBack);
+document.getElementById('tourSkip').addEventListener('click', closeTour);
+document.getElementById('tourOpen').addEventListener('click', openTour);
+// Клавиши ловим на всей странице: после нажатия на точку фокус пропадает, но клавиши должны работать
+document.addEventListener('keydown', e => {
+  if (tourEl.hidden) return;
+  if (e.key === 'Escape') { closeTour(); return; }
+  if (e.key === 'ArrowRight') { tourNext(); return; }
+  if (e.key === 'ArrowLeft') { tourBack(); return; }
+  if (e.key !== 'Tab') return;
+  const stops = [...tourEl.querySelectorAll('button:not(:disabled)')];
+  const i = stops.indexOf(document.activeElement);
+  if (i < 0) { e.preventDefault(); stops[0].focus(); return; }
   if (e.shiftKey && i <= 0) { e.preventDefault(); stops[stops.length - 1].focus(); }
   else if (!e.shiftKey && i === stops.length - 1) { e.preventDefault(); stops[0].focus(); }
 });
@@ -1784,7 +2164,7 @@ if (!rulesAccepted()) {
   let reported = null, at = null;
   try { reported = localStorage.getItem('rulesReported'); at = localStorage.getItem('rulesAcceptedAt'); } catch (e) {}
   if (reported !== String(RULES_VERSION)) reportAgreement(at || new Date().toISOString());
-  maybeShowNotice();
+  if (!maybeShowTour()) maybeShowNotice();
 }
 </script>
 </body>
